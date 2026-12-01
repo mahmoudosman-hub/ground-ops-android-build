@@ -57,9 +57,19 @@
 
   // 3. Watch for visible error boxes and auto-hide after 5s
   function watchErrors() {
+    // d104: التايمرات بقت محفوظة لكل عنصر وبتتلغي فورًا لما الرسالة تتقفل أو تتجدد —
+    // قبل كده التايمر القديم كان بيفضل شغال («تايمر إيتام») وكان بيخفي رسالة الخطأ
+    // الجديدة لو المستخدم صحح البيانات واعاد الإرسال في أقل من ~5 ثواني.
+    function clearTimers(el) {
+      if (el.__gopsFadeT1) { clearTimeout(el.__gopsFadeT1); el.__gopsFadeT1 = null; }
+      if (el.__gopsFadeT2) { clearTimeout(el.__gopsFadeT2); el.__gopsFadeT2 = null; }
+      el.style.transition = '';
+      el.style.opacity = '';
+    }
     function handle(el) {
       if (el.hidden) {
         if (el.dataset.gopsAutoHide === 'pending') {
+          clearTimers(el);
           delete el.dataset.gopsAutoHide;
         }
         return;
@@ -70,15 +80,20 @@
         el.dataset.gopsAutoHide = '';
         void el.offsetWidth;
       }
-      if (el.dataset.gopsAutoHide === 'pending') return;
+      if (el.dataset.gopsAutoHide === 'pending') {
+        // الرسالة بقت ظاهرة تاني قبل ما التايمر القديم يخلص — نبدأ العد من جديد
+        clearTimers(el);
+      }
       el.dataset.gopsAutoHide = 'pending';
-      setTimeout(function () {
+      el.__gopsFadeT1 = setTimeout(function () {
         el.style.transition = 'opacity .3s';
         el.style.opacity = '0';
-        setTimeout(function () {
+        el.__gopsFadeT2 = setTimeout(function () {
           el.hidden = true;
           el.style.opacity = '';
+          el.style.transition = '';
           el.dataset.gopsAutoHide = 'done';
+          el.__gopsFadeT1 = null; el.__gopsFadeT2 = null;
         }, 350);
       }, 5000);
     }

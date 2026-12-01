@@ -707,6 +707,36 @@ AR['Changed during the shift ✅ attendance, live tracking and captain notificat
 AR['You can change the shift or branch even after check-in - attendance and live tracking follow the new branch automatically, and the captain gets a notification.'] = 'تقدر تغير الشيفت أو الفرع حتى بعد تسجيل الحضور — سجل الحضور والتتبع المباشر بيتبعوا الفرع الجديد أوتوماتيك، والكابتن بيوصله إشعار.';
 AR['This day already has attendance, so the day itself is locked - but you can still change the shift or branch (attendance follows automatically). Cancelling or creating a new assignment for this day is not possible.'] = 'اليوم ده ليه سجل حضور فاليوم نفسه مقفول — بس تقدر تغير الشيفت أو الفرع عادي (والحضور بيتبع الفرع الجديد أوتوماتيك). الإلغاء أو إنشاء تعيين جديد لليوم ده مش ممكن.';
 
+// d104 — إنشاء طلبات الأدمن لأي كابتن + اعتماد فوري (S46 / GAS v153) + إكمال ترجمات أنواع الطلبات الناقصة
+AR['New request for a captain'] = 'طلب جديد لكابتن';
+AR['Captain (ID)'] = 'الكابتن (بالـ ID)';
+AR['Captain ID'] = 'رقم الكابتن';
+AR['Request type'] = 'نوع الطلب';
+AR['Leave type'] = 'نوع الإجازة';
+AR['Time'] = 'الوقت';
+AR['Create'] = 'إنشاء';
+AR['Choose the captain'] = 'اختار الكابتن الأول';
+AR['Unknown captain ID.'] = 'رقم الكابتن مش معروف.';
+AR['The two captains must be different.'] = 'لازم الكابتنين يكونوا مختلفين.';
+AR['Start typing to pick a captain'] = 'اكتب عشان تختار كابتن';
+AR['Captains list failed to load - type the captain ID exactly.'] = 'قائمة الكباتن ماجتش — اكتب رقم الكابتن بالظبط.';
+AR['Approve immediately'] = 'اعتماد فوري';
+AR['When checked, the request is created and approved in one step with its full effect (leave days recorded, shift end changed, swaps applied). When unchecked, it goes to the normal pending list (swaps wait for the other captain first).'] = 'لو متعلمة: الطلب بيتاعتمد فوراً وهو بيتعمل بأثره الكامل (تسجيل أيام الإجازة، تغيير نهاية الشيفت، تطبيق التبديل). لو مش متعلمة: بيتحط عادي في القائمة المنتظرة (وتبديل الشيفتات بيستنى موافقة الزميل الأول).';
+AR['Request created and approved'] = 'الطلب اتعمل واتاعتمد';
+AR['Request created - waiting for the admin'] = 'الطلب اتعمل — منتظر اعتماد الأدمن';
+AR['Request created - waiting for the other captain'] = 'الطلب اتعمل — منتظر موافقة الزميل';
+AR['A day you are off now (the other captain will work)'] = 'يوم انت راحة فيه دلوقتي (الزميل هيشتغل فيه)';
+AR['From'] = 'من';
+AR['To'] = 'إلى';
+AR['must be a date'] = 'لازم يكون تاريخ صحيح';
+AR['must be a time'] = 'لازم يكون وقت صحيح';
+// إكمال ترجمات أنواع الطلبات اللي كانت ناقصة (كانت بتظهر إنجليزي في الواجهة العربية)
+AR['Annual leave'] = 'إجازة سنوية';
+AR['Sick leave'] = 'إجازة مرضية';
+AR['Other leave'] = 'إجازة أخرى';
+AR['Shift swap'] = 'تبديل وردية';
+AR['Days-off swap'] = 'تبديل أيام راحة';
+
 // دمج قاموس الأدمن القديم (admin-translations.js) — المفاتيح اللي مكتوبة فوق ليها الأولوية دايماً
 try {
   const legacy = (globalThis.GOPS_ADMIN_I18N && globalThis.GOPS_ADMIN_I18N.ui) || {};

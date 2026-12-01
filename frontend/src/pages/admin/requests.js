@@ -3,6 +3,7 @@ import { h, mount } from '../../core/dom.js';
 import { t } from '../../core/i18n.js';
 import { fmtDateTime } from '../../core/time.js';
 import { badge, button, buildForm, listPage, opt, openModal, spinner, toast, toastError, errorBox, emptyState } from '../../components/ui.js';
+import { errorMessage } from '../../core/errors.js';
 import { clean } from './lookups.js';
 import { requestTypeLabel } from '../employee/requests.js';
 
@@ -41,6 +42,91 @@ export function openReview(ctx, id, onDone) {
         canDecide && canReject ? h('div', {}, open ? dateBox : null, note, h('div', { class: 'form-actions' }, button(t('Close'), { on: { click: () => m.close() } }), button(t('Reject'), { id: 'btn-reject', on: { click: () => act('REJECT') } }),
           open ? button(t('Approve'), { kind: 'primary', id: 'btn-approve', on: { click: () => act('APPROVE') } }) : h('span', { class: 'hint' }, t('Approval is possible after the other captain agrees.')))) : h('div', { class: 'form-actions' }, button(t('Close'), { on: { click: () => m.close() } }))));
     } catch (e) { m.setBody(errorBox(e)); }
+  })();
+  return m;
+}
+
+/* ── S46/d104: إنشاء أي طلب لأي كابتن من طرف الأدمن + اعتماد فوري ──
+   السيرفر (adminCreateRequest — باتش S46 بـ GAS v153) هو اللي بيحكم القواعد كلها؛
+   هنا بنجمع المدخلات وبنبعت، ورسائل الأخطاء بتيجي من السيرفر زي ما هي. */
+const NEWREQ_TYPES = [['LEAVE', 'Leave'], ['SHIFT_SWAP', 'Shift swap'], ['OFF_SWAP', 'Days-off swap'], ['EARLY_LEAVE', 'Early leave'], ['LATE_PERMISSION', 'Late permission']];
+const NEWREQ_LEAVES = [['ANNUAL', 'Annual leave'], ['CASUAL', 'Casual leave (deducted from annual)'], ['SICK', 'Sick leave'], ['OTHER', 'Other leave']];
+
+export function openNewRequestModal(ctx, onDone) {
+  if (!ctx.user.permissions.includes('manage_requests')) return toastError(new Error(t('You do not have permission to do this.')));
+  const m = openModal({ title: t('New request for a captain'), body: spinner(), wide: true });
+  (async () => {
+    let caps = null;
+    try { const r = await ctx.api.call('getEmployees', { status: 'ACTIVE', page_size: 300 }); caps = r.items; } catch (e) { caps = null; }
+    const capList = caps || [];
+    const datalist = capList.length ? h('datalist', { id: 'newreq-caps' }, capList.map((c) => h('option', { value: c.employee_id }, c.employee_name))) : null;
+    const err = h('div', { class: 'form-error', id: 'newreq-error', hidden: true });
+    const showErr = (msg) => { err.hidden = false; err.textContent = msg; };
+
+    const empIn = h('input', { id: 'newreq-emp', list: 'newreq-caps', autocomplete: 'off', placeholder: capList.length ? t('Start typing to pick a captain') : t('Captain ID') });
+    const typeSel = h('select', { id: 'newreq-type' }, NEWREQ_TYPES.map((o) => h('option', { value: o[0] }, t(o[1]))));
+    const leaveSel = h('select', { id: 'newreq-leave' }, NEWREQ_LEAVES.map((o) => h('option', { value: o[0] }, t(o[1]))));
+    const fromIn = h('input', { type: 'date', id: 'newreq-from' });
+    const toIn = h('input', { type: 'date', id: 'newreq-to' });
+    const dateBIn = h('input', { type: 'date', id: 'newreq-dateb' });
+    const timeIn = h('input', { type: 'time', id: 'newreq-time' });
+    const partnerIn = h('input', { id: 'newreq-partner', list: 'newreq-caps', autocomplete: 'off', placeholder: capList.length ? t('Start typing to pick a captain') : t('Captain ID') });
+    const noteIn = h('textarea', { id: 'newreq-note', rows: 2, maxlength: 300, placeholder: t('Note (optional)') });
+    const approveCb = h('input', { type: 'checkbox', id: 'newreq-approve', checked: true });
+
+    const fld = (id, label, input, hint, req) => h('div', { class: 'field', id: `wrap-${id}` }, h('label', { for: id }, t(label), req ? h('span', { class: 'req', 'aria-hidden': 'true' }, ' *') : null), input, hint ? h('small', {}, t(hint)) : null);
+    const body = h('div', { id: 'newreq-form' }, datalist,
+      fld('newreq-emp', 'Captain (ID)', empIn, capList.length ? null : 'Captains list failed to load - type the captain ID exactly.', true),
+      fld('newreq-type', 'Request type', typeSel, null, true),
+      fld('newreq-leave', 'Leave type', leaveSel, null, true),
+      fld('newreq-from', 'From', fromIn, null, true),
+      fld('newreq-to', 'To', toIn, null, true),
+      fld('newreq-dateb', 'A day you are off now (the other captain will work)', dateBIn, null, true),
+      fld('newreq-time', 'Time', timeIn, null, true),
+      fld('newreq-partner', 'The other captain', partnerIn, null, true),
+      fld('newreq-note', 'Note (optional)', noteIn),
+      h('div', { class: 'field field-check' }, approveCb, h('label', { for: 'newreq-approve' }, t('Approve immediately')), h('small', {}, t('When checked, the request is created and approved in one step with its full effect (leave days recorded, shift end changed, swaps applied). When unchecked, it goes to the normal pending list (swaps wait for the other captain first).'))),
+      err,
+      h('div', { class: 'form-actions' }, button(t('Close'), { on: { click: () => m.close() } }), button(t('Create'), { kind: 'primary', id: 'btn-newreq-send', on: { click: submit } })));
+
+    const paint = () => {
+      const ty = typeSel.value;
+      const show = { 'wrap-newreq-leave': ty === 'LEAVE', 'wrap-newreq-to': ty === 'LEAVE', 'wrap-newreq-dateb': ty === 'OFF_SWAP', 'wrap-newreq-time': ty === 'EARLY_LEAVE' || ty === 'LATE_PERMISSION', 'wrap-newreq-partner': ty === 'SHIFT_SWAP' || ty === 'OFF_SWAP' };
+      for (const id in show) { const el = body.querySelector(`#${id}`); if (el) el.hidden = !show[id]; }
+    };
+    typeSel.addEventListener('change', paint); paint();
+
+    async function submit() {
+      err.hidden = true;
+      const ty = typeSel.value, empId = empIn.value.trim().toUpperCase();
+      if (!empId) return showErr(t('Choose the captain'));
+      if (capList.length && !capList.some((c) => c.employee_id === empId)) return showErr(t('Unknown captain ID.'));
+      const payload = { employee_id: empId, type: ty, approve: approveCb.checked, note: noteIn.value.trim() || undefined };
+      if (ty === 'LEAVE') {
+        payload.leave_type = leaveSel.value; payload.date_from = fromIn.value; payload.date_to = toIn.value || fromIn.value;
+        if (!payload.date_from) return showErr(t('From') + ' - ' + t('must be a date'));
+      } else if (ty === 'SHIFT_SWAP' || ty === 'OFF_SWAP') {
+        payload.date_from = fromIn.value; payload.partner_id = partnerIn.value.trim().toUpperCase();
+        if (!payload.date_from) return showErr(t('From') + ' - ' + t('must be a date'));
+        if (!payload.partner_id) return showErr(t('Choose the other captain first.'));
+        if (payload.partner_id === empId) return showErr(t('The two captains must be different.'));
+        if (ty === 'OFF_SWAP') payload.date_b = dateBIn.value;
+      } else {
+        payload.date_from = fromIn.value; payload.time_value = timeIn.value;
+        if (!payload.date_from) return showErr(t('From') + ' - ' + t('must be a date'));
+        if (!payload.time_value) return showErr(t('Time') + ' - ' + t('must be a time'));
+      }
+      const btn = body.querySelector('#btn-newreq-send'); if (btn) btn.disabled = true;
+      try {
+        const res = await ctx.api.call('adminCreateRequest', payload);
+        m.close();
+        const st = res.request && res.request.status;
+        toast(res.result || (res.approved ? t('Request created and approved') : st === 'PENDING_PARTNER' ? t('Request created - waiting for the other captain') : t('Request created - waiting for the admin')), 'ok', 8000);
+        if (onDone) onDone();
+      } catch (e) { showErr(errorMessage(e)); } finally { if (btn) btn.disabled = false; }
+    }
+
+    m.setBody(body);
   })();
   return m;
 }
@@ -92,10 +178,12 @@ export async function requestsPage(ctx) {
     }
   });
 
+  const canCreate = ctx.user.permissions.includes('manage_requests');
   return {
     el: h('div', {},
       h('h1', {}, t('Requests')),
       h('p', { class: 'hint' }, t('Swaps, leave, sick leave (with proof files) and early leave asked for by captains. Your approval is what changes the schedule; it overrides the Google roster for those days.')),
+      canCreate ? h('div', { style: 'margin:10px 0' }, button(t('New request for a captain'), { kind: 'primary', id: 'btn-new-req', on: { click: () => openNewRequestModal(ctx, () => lp.reload()) } })) : null,
       h('p', { class: 'hint', style: 'color:var(--ok)' }, '🔄 ' + t('This page refreshes automatically every 30 seconds.')),
       lp.el
     ),
