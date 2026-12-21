@@ -125,7 +125,10 @@ const AR = {
   'Example: 15 means the captain must send the request at least 15 minutes before the shift.': 'مثال: 15 يعني الكابتن لازم يبعت الطلب قبل الشيفت بـ 15 دقيقة على الأقل.',
   // d82: تعديلات تاب الطلبات (ريفرش تلقائي + badge المعلقة)
   'pending': 'قيد الانتظار',
-  'This page refreshes automatically every 30 seconds.': 'الصفحة دي بتتحدث تلقائي كل 30 ثانية.',
+  'All': 'الكل', // d106: بقى الخيار الافتراضي لفلتر حالة الطلبات عند الأدمن
+  'Waiting for the other captain': 'مستني الكابتن التاني يوافق', // d106: حالة السواب PENDING_PARTNER بقت ظاهرة افتراضيًا مع فلتر «الكل»
+  'Declined by the other captain': 'الكابتن التاني رفض الطلب', // d106
+  'This page refreshes automatically every 120 seconds.': 'الصفحة دي بتتحدث تلقائي كل 120 ثانية.', // d108: كان 30 ثانية
   'Settings': 'الإعدادات', 'Save settings': 'حفظ الإعدادات', 'No changes': 'مفيش تغييرات', 'Settings saved': 'الإعدادات اتحفظت ✅',
   'Location log archive': 'أرشيف سجل المواقع', 'Archive now': 'أرشفة دلوقتي',
   'Archive status unavailable.': 'حالة الأرشيف مش متاحة.',
@@ -248,6 +251,8 @@ const AR = {
   'Location tracking is paused. {r} min left.': 'التتبع واقف مؤقتًا — باقي {r} دقيقة.',
   'Location tracking resumes. {r} min of break left.': 'التتبع هيرجع يشتغل — باقي {r} دقيقة بريك.',
   'Not done': 'مش معمول', 'Start break': 'ابدأ البريك', 'Starting break...': 'بنبدأ البريك...',
+  'Are you sure you want to start your break now? Tracking pauses and {r} min start counting from your confirmation.': 'هل أنت متأكد إنك عايز تبدأ بريك دلوقتي؟ التتبع هيتوقف مؤقتًا و{r} دقيقة هتبدأ تعد من لحظة تأكيدك.', // d109: تأكيد قبل تسجيل البريك (دوسات بالغلط)
+  'Yes, start my break': 'أيوه، ابدأ البريك', // d109
   'Starting or ending a break needs a connection. Nothing was changed.': 'بدء أو قفل البريك محتاج نت — مفيش حاجة اتغيرت.',
   'Used {u} of {a} min this shift. You can split the break into several parts.': 'استخدمت {u} من {a} دقيقة في الشيفت ده — تقدر تقسم البريك على كذا مرة.',
   'You have used all your break time for this shift.': 'خلّصت وقت البريك بتاع الشيفت ده.',
@@ -428,6 +433,36 @@ const AR = {
   'Leave empty to generate a temporary password.': 'سيبها فاضية عشان يتعمل كلمة مرور مؤقتة تلقائي.',
   'User ID': 'رقم المستخدم', 'User': 'المستخدم',
   '{n} active administrator(s). The last active administrator cannot be deactivated or demoted.': '{n} مدير نشط — آخر مدير نشط مش ممكن يتوقف أو يتخفض.',
+
+  // ---------- البروفايلات (d105 — profiles.js + شريط الهيدر) ----------
+  'Profiles': 'البروفايلات',
+  'Profile': 'البروفايل',
+  'Inside profile': 'داخل بروفايل',
+  'Add profile': 'إضافة بروفايل',
+  'Enter profile': 'دخول البروفايل',
+  'Exit profile': 'خروج من البروفايل',
+  '(you are inside)': '(أنت جواه)',
+  'Add administrator here': 'إضافة أدمن هنا',
+  'Bind administrator to profile': 'ربط حساب أدمن ببروفايل',
+  'Administrator bound to profile': 'الحساب اتربط بالبروفايل ✅',
+  'Add administrator to {p}': 'إضافة أدمن لبروفايل {p}',
+  'Captains / Marts / Admins': 'الكباتن / المارتات / الأدمنز',
+  'Created': 'تاريخ الإنشاء',
+  'ID': 'المعرّف',
+  'Notes': 'ملاحظات',
+  'Optional': 'اختياري',
+  'no profile': 'بدون بروفايل',
+  'inactive': 'موقوف',
+  'Profile name': 'اسم البروفايل',
+  'Profile created': 'البروفايل اتصنع ✅',
+  'Profile status changed': 'حالة البروفايل اتغيرت ✅',
+  'You are now inside profile {p}.': 'أنت دلوقتي جوه بروفايل {p}.',
+  'You are inside profile {p}. All screens show only its data — use «Exit profile» to see everything again.': 'أنت جوه بروفايل {p}. كل الشاشات بتعرض بياناته فقط — دوس «خروج من البروفايل» عشان تشوف كل حاجة تاني.',
+  '{n} profile(s). Enter a profile to make every screen show only its data; without entering you see all profiles (read-only overview).': '{n} بروفايل — ادخل بروفايل عشان كل الشاشات تعرض بياناته فقط؛ من غير دخول بتشوف كل البروفايلات (نظرة قراءة فقط).',
+  'Unique across the whole system. The new profile starts empty: its admin adds their own marts, captains and settings.': 'الاسم لازم يكون فريد في النظام كله. البروفايل الجديد بيبدأ فاضي: أدمنه بيضيف مارتاته وكباتنه وإعداداته بنفسه.',
+  'The administrator will only see this profile data. Use it to fix a wrong initial binding.': 'الحساب ده هيشوف بيانات البروفايل ده فقط — استخدمه لتصحيح ربط بداية غلط.',
+  'Deactivate profile {p}? Its administrator will be locked out immediately.': 'توقف بروفايل {p}؟ أدمنه هيتقفل خروج فورًا.',
+  'Reactivate profile {p}?': 'إعادة تنشيط بروفايل {p}؟',
 
   // الموظفين (employees.js)
   '(none)': '(مفيش)',

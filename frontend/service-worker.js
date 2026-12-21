@@ -1,4 +1,4 @@
-/* Ground OPS Tracker service worker - FAST LOAD (build d104 — precache unified-d104: S46 الأدمن بيعمل أي طلب لأي كابتن ويعتمده فوراً GAS v153 + ترجمات أنواع الطلبات + S45 الكاجوال قبل بداية الشيفت GAS v152 + d103 صلاة الجمعة + d102 تغيير الفرع/الشيفت أثناء الشيفت) */
+/* Ground OPS Tracker service worker - FAST LOAD (build d109 — precache unified-d109: d109: زرار «ابدأ البريك» بقى يطلب تأكيد قبل ما يسجل — نافذة تأكيد عربي/إنجليزي بتعرض الدقايق المتبقية، «أيوه» بس هيبدأ مسار البريك (GPS ثم startBreak) و«إلغاء» تقفل من غير أي تأثير (شكاوى دوسات بالغلط على الموبايل تسجل بريك غصب عن الكابتن)) */
 importScripts('./precache-manifest.js');
 const CACHE = `gops-${self.GOPS_PRECACHE.version}`;
 const SHELL = self.GOPS_PRECACHE.files;

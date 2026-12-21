@@ -1,0 +1,14 @@
+# Generated at build time (cap sync / gradle) - rebuilt by CI on every run
+node_modules/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+
+# Signing secrets - NEVER commit (see docs/ANDROID_BUILD.md)
+android/keystore.properties
+*.keystore
+*.jks

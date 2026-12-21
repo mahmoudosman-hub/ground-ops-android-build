@@ -175,6 +175,11 @@ main.container { padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom));
 .form { display: flex; flex-direction: column; gap: 12px; }
 .form-inline { flex-direction: row; flex-wrap: wrap; align-items: flex-end; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: var(--gap); }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+/* d107: قاعدة عامة — الخاصية hidden لازم تغلب أي display محدد بالكلاس. قبل كده
+   .field { display: flex } كانت بتلغي تأثير hidden الافتراضي بتاع المتصفح، فالحقول
+   اللي paint() بتخفيها في مودال «طلب جديد لكابتن» (أدمن) وبوكس الإيباضة الطبية
+   (الكابتن) فضلوا ظاهرة مهما اتبدل نوع الطلب. دي بتشتغل مع أي عنصر مستقبلًا. */
+[hidden] { display: none !important; }
 .field-check { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; }
 .field-check small { flex-basis: 100%; }
 .field label { font-weight: 600; font-size: .9rem; }

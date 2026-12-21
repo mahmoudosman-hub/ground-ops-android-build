@@ -12,8 +12,29 @@ export class ApiError extends Error {
 }
 const SESSION_CODES = ['INVALID_SESSION', 'SESSION_EXPIRED'];
 
+/* d105: بوابة البروفايلات للـ owner — «دخول البروفايل» بيخلي كل نداءات الأدمن
+ * بعته بروفايل profile_id تلقائيًا فالسيرفر يقصّ البيانات لهذا البروفايل فقط
+ * (S47.enter يستهلك profile_id من الـ payload للـ owner). الاختيار محفوظ
+ * محليًا، ومفيش بروفايل نشط افتراضيًا — الـ owner يشوف كل حاجة قراءةً زي ما هو.
+ * أفعال إدارة البروفايلات نفسها مستثناة من الاعتراض. */
+const PROFILE_KEY = 'gops.admin.activeProfile';
+const PROFILE_SKIP = ['adminLogin', 'logout', 'changePassword', 'getCurrentUser', 'listProfiles', 'createProfile', 'updateProfile', 'bindAdminProfile'];
+function readActiveProfile() {
+  try {
+    const raw = globalThis.localStorage ? localStorage.getItem(PROFILE_KEY) : '';
+    const p = raw ? JSON.parse(raw) : null;
+    return p && p.id ? p : null;
+  } catch (e) { return null; }
+}
+function writeActiveProfile(p) {
+  try {
+    if (p && p.id) localStorage.setItem(PROFILE_KEY, JSON.stringify({ id: p.id, name: p.name || '' }));
+    else localStorage.removeItem(PROFILE_KEY);
+  } catch (e) { /* storage unavailable */ }
+}
+
 export function createApi(kind, opts = {}) {
-  const store = sessionStore(kind), listeners = new Set();
+  const store = sessionStore(kind), listeners = new Set(), profListeners = new Set();
   const doFetch = (...a) => (opts.fetch || globalThis.fetch)(...a);
   const online = () => (globalThis.navigator && globalThis.navigator.onLine === false ? false : true);
 
@@ -30,6 +51,12 @@ export function createApi(kind, opts = {}) {
   async function call(action, payload = {}, o = {}) {
     if (!cfg().API_URL && !urls().length) throw new ApiError('NOT_CONFIGURED', 'The app is not configured: set API_URL in config.js.');
     if (!online()) throw new ApiError('OFFLINE', 'You are offline.');
+    // d105: النداءات جوه بروفايل نشط بتحمل profile_id تلقائيًا (الأدمن مش هيعدي للسيرفر من غير سكوب)
+    if (kind === 'admin' && payload && typeof payload === 'object' && !Array.isArray(payload)
+      && PROFILE_SKIP.indexOf(action) < 0 && payload.profile_id === undefined) {
+      const ap = readActiveProfile();
+      if (ap) payload = { ...payload, profile_id: ap.id };
+    }
     const sess = o.auth === false ? null : store.get();
     if (o.auth !== false && !sess) throw new ApiError('INVALID_SESSION', 'Please sign in.');
     const bodyStr = JSON.stringify({ action, token: sess ? sess.token : undefined, payload, client: 'pwa/1.0' });
@@ -90,6 +117,14 @@ export function createApi(kind, opts = {}) {
   return {
     kind, call, probeNetwork, store,
     onSessionEnd(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    // d105: بوابة البروفايلات — دخول/خروج + مستمع للتغيير (بيستخدمه الشريط والتنقية)
+    getActiveProfile() { return kind === 'admin' ? readActiveProfile() : null; },
+    setActiveProfile(p) {
+      if (kind !== 'admin') return;
+      writeActiveProfile(p || null);
+      profListeners.forEach((fn) => { try { fn(p || null); } catch (e) { /* تجاهل */ } });
+    },
+    onProfileChange(fn) { profListeners.add(fn); return () => profListeners.delete(fn); },
     session: () => store.get(),
     async login(id, password, remember) {
       // d92: اللوجين بياخد محاولتين زيادة تلقائيًا على فشل الشبكة + d93: failover تلقائي للرابط البديل داخل call()
@@ -104,6 +139,7 @@ export function createApi(kind, opts = {}) {
       if (fcm) { try { await call('unregisterPushToken', { token: fcm }); } catch (e) { /* best effort */ } }
       try { if (globalThis.localStorage) localStorage.removeItem('gops.fcm.token'); } catch (e) {}
       try { if (globalThis.localStorage) localStorage.removeItem('gops.fcm.state'); } catch (e) {}
+      try { writeActiveProfile(null); } catch (e) { /* تجاهل */ }
       try { await call('logout', {}); } catch (e) { /* offline/expired: still clear locally */ } store.clear();
     },
     async changePassword(current_password, new_password) { await call('changePassword', { current_password, new_password }); store.update({ user: { ...store.get().user, must_change_password: false } }); },

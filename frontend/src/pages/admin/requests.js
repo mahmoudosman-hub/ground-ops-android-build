@@ -7,6 +7,7 @@ import { errorMessage } from '../../core/errors.js';
 import { clean } from './lookups.js';
 import { requestTypeLabel } from '../employee/requests.js';
 
+// d106: افتراضي الفلتر بقى '' (الكل) بدل PENDING_ADMIN — طلبات PENDING_PARTNER (مستنية الكابتن التاني يوافق) كانت بتتخافى عن الأدمن مع الفلتر الافتراضي القديم
 const STATUS = [['', 'All'], ['PENDING_ADMIN', 'Waiting for the admin'], ['PENDING_PARTNER', 'Waiting for the other captain'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected'], ['REJECTED_BY_PARTNER', 'Declined by the other captain'], ['CANCELLED', 'Cancelled'], ['EXPIRED', 'Expired'], ['DRAFT', 'Draft']];
 const TYPES = [['', 'All types'], ['SHIFT_SWAP', 'Shift swap'], ['OFF_SWAP', 'Days-off swap'], ['LEAVE', 'Leave'], ['EARLY_LEAVE', 'Early leave'], ['LATE_PERMISSION', 'Late permission']]; // d95: LATE_PERMISSION كان ناقص من الفلتر (النوع جه مع ميزة إذن التأخير S25/delivery18 والسيرفر بيقبله أصلاً في getRequests)
 
@@ -133,15 +134,15 @@ export function openNewRequestModal(ctx, onDone) {
 
 export async function requestsPage(ctx) {
   // ── d70: auto-refresh ذكي ─────────────────────────────────────────
-  // لو فيه requests pending → refresh كل 30 ثانية
-  // لو مفيش → refresh كل 5 دقائق (توفير في الـ quota)
+  // d108: التردد الفعلي بقى 120 ثانية بدل 30 (توفير في الـ quota) — pendingCount
+  // لسه بيتحدث مع كل reload عشان البادج البرتقالي وعدّاد «مستني قرارك»
   let pendingCount = 0;
   let autoMs = 300000; // 5 دقائق افتراضي
   // ─────────────────────────────────────────────────────────────────
 
   const lp = listPage({
     filters: [
-      { name: 'status', label: 'Status', type: 'select', options: STATUS.map((s) => opt(s[0], t(s[1]))), value: 'PENDING_ADMIN' },
+      { name: 'status', label: 'Status', type: 'select', options: STATUS.map((s) => opt(s[0], t(s[1]))), value: '' }, // d106: الافتراضي بقى «الكل» — طلب السواب لسه PENDING_PARTNER (مستني الكابتن التاني يوافق) كان مبيظهرش للأدمن خالص والفلتر القديم كان بيخفيه فاعتقدوا إن الطلب ضاع — دلوقتي أحدث طلب يظهر فوق على طول بأي حالة
       { name: 'type', label: 'Type', type: 'select', options: TYPES.map((s) => opt(s[0], t(s[1]))) },
       { name: 'employee_id', label: 'Employee ID' }
     ],
@@ -154,7 +155,7 @@ export async function requestsPage(ctx) {
       { key: 'actions', label: 'Actions', render: (r) => button(t('Review'), { small: true, class: 'review', on: { click: () => openReview(ctx, r.request_id, () => lp.reload()) } }) }
     ],
     empty: t('No requests match.'),
-    auto: 30000, // ← 30 ثانية دايماً عشان الريكويستات تظهر فوراً
+    auto: 120000, // ← d108: 120 ثانية بدل 30 — الريكويست الجديد بيبان خلال دقيقتين وأي فلتر/Refresh بيجيب الأحدث فورًا
 
     async load(f, page) {
       const res = await ctx.api.call('getRequests', { ...clean(f), page, page_size: 50 });
@@ -184,7 +185,7 @@ export async function requestsPage(ctx) {
       h('h1', {}, t('Requests')),
       h('p', { class: 'hint' }, t('Swaps, leave, sick leave (with proof files) and early leave asked for by captains. Your approval is what changes the schedule; it overrides the Google roster for those days.')),
       canCreate ? h('div', { style: 'margin:10px 0' }, button(t('New request for a captain'), { kind: 'primary', id: 'btn-new-req', on: { click: () => openNewRequestModal(ctx, () => lp.reload()) } })) : null,
-      h('p', { class: 'hint', style: 'color:var(--ok)' }, '🔄 ' + t('This page refreshes automatically every 30 seconds.')),
+      h('p', { class: 'hint', style: 'color:var(--ok)' }, '🔄 ' + t('This page refreshes automatically every 120 seconds.')),
       lp.el
     ),
     destroy: lp.stop

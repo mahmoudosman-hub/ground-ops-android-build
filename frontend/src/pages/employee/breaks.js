@@ -3,7 +3,7 @@ import { h } from '../../core/dom.js';
 import { t } from '../../core/i18n.js';
 import { fmtTime } from '../../core/time.js';
 import { errorMessage } from '../../core/errors.js';
-import { badge, button, openModal, spinner, toast } from '../../components/ui.js';
+import { badge, button, confirmDialog, openModal, spinner, toast } from '../../components/ui.js';
 import { fixPayload, LOC_HELP, infoRows, freshFix } from './checkin.js';
 
 const isOnline = () => !(globalThis.navigator && globalThis.navigator.onLine === false);
@@ -28,10 +28,19 @@ export function breakCard({ schedule, api, provider, online, onDone, nowMs }) {
     parts.push(button(t('End break'), { kind: 'primary', big: true, id: 'btn-end-break', disabled: !online, on: { click: () => openBreakFlow({ api, provider, schedule, kind: 'end', onDone }) } }));
     parts.push(h('p', { class: 'hint' }, online ? t('You must be at the branch to end your break.') : t('You are offline. Ending a break needs a connection.')));
   } else {
-    parts.push(button(t('Start break'), { big: true, id: 'btn-start-break', disabled: !online || remaining <= 0, on: { click: () => openBreakFlow({ api, provider, schedule, kind: 'start', onDone }) } }));
+    // d109: «ابدأ البريك» مايسجلش على طول — نافذة تأكيد الأول (شكاوى دوسات بالغلط على الموبايل تسجل بريك غصب عن الكابتن)
+    parts.push(button(t('Start break'), { big: true, id: 'btn-start-break', disabled: !online || remaining <= 0, on: { click: () => confirmStartBreak({ api, provider, schedule, onDone }) } }));
     parts.push(h('p', { class: 'hint', id: 'break-hint' }, remaining <= 0 ? t('You have used all your break time for this shift.') : online ? t('You must be at the branch to start a break. Location tracking pauses during the break.') : t('You are offline. Starting a break needs a connection.')));
   }
   return h('section', { class: 'card', id: 'break-card' }, ...parts);
+}
+
+/** d109: خطوة التأكيد قبل تسجيل البريك — «لأ» بتقفل من غير أي تأثير، «أيوه» بس هيبدأ مسار البريك العادي (GPS ثم startBreak). */
+async function confirmStartBreak({ api, provider, schedule, onDone }) {
+  const b = schedule.break || {};
+  const remaining = Math.max(0, (b.allowance_minutes || 0) - liveUsed(schedule));
+  const ok = await confirmDialog(t('Are you sure you want to start your break now? Tracking pauses and {r} min start counting from your confirmation.', { r: remaining }), { okLabel: t('Yes, start my break') });
+  if (ok) openBreakFlow({ api, provider, schedule, kind: 'start', onDone });
 }
 
 export function openBreakFlow({ api, provider, schedule, kind, onDone }) {
