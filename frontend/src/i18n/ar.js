@@ -818,6 +818,19 @@ AR["{d}: {b} covers {a}'s shift {s} \u00b7 {a} off"] = '{d}: {b} هيغطي شي
 AR['{d}: {p} covers your shift {s} \u00b7 you off'] = '{d}: {p} هيغطي شيفتك {s} \u00b7 وانت أواف';
 AR["{d}: you cover {p}'s shift \u00b7 {p} off"] = '{d}: انت هتغطي شيفت {p} \u00b7 و{p} أواف';
 
+// d115 — اختيار الأسبوع فوق كروت التبديل + تنبيه واضح لما مفيش زوج صالح في الأسبوع (بدل tooltip ✗ بس)
+AR['Which week are you editing the days off in?'] = 'هتعدّل أيام الأواف في أنهي أسبوع؟';
+AR['Current week'] = 'الأسبوع الحالي';
+AR['Next week'] = 'الأسبوع اللي بعده';
+AR['In 2 weeks'] = 'بعد أسبوعين';
+AR['In 3 weeks'] = 'بعد 3 أسابيع';
+AR['No days off this week'] = 'مفيش أيام أواف في الأسبوع ده';
+AR['No swappable days this week between {a} and {b}: both appear off on the same days, so every day above is locked. {names} has far more days off than usual this week - shifts for this week are probably not assigned yet. Try another week above, or assign the schedule first.'] = 'مفيش أيام ينفع تتبدل في الأسبوع ده بين {a} و{b}: الاتنين ظاهرين أواف في نفس الأيام، فكل الأيام اللي فوق مقفولة. {names} عنده أيام أواف أكتر بكتير من الطبيعي في الأسبوع ده — غالبًا شيفتات الأسبوع ده لسه ما اتعينتش. جرّب أسبوع تاني من فوق، أو عيّن الجدول الأول.';
+AR["No swappable days this week between {a} and {b}: both are off on the same days, and a swap needs each captain working on the other one's day off. Try another week above or another captain."] = 'مفيش أيام ينفع تتبدل في الأسبوع ده بين {a} و{b}: الاتنين أواف في نفس الأيام، والتبديل محتاج كل كابتن يكون شغال في يوم أواف التاني. جرّب أسبوع تاني من فوق أو كابتن تاني.';
+AR['Note: {names} has far more days off than usual this week - shifts for part of this week may not be assigned yet. You can still swap the available days.'] = 'ملحوظة: {names} عنده أيام أواف أكتر بكتير من الطبيعي في الأسبوع ده — ممكن شيفتات جزء من الأسبوع لسه ما اتعينتش. تقدر تبدّل الأيام المتاحة عادي.';
+AR['Note: you appear off on far more days than usual this week - your shifts for part of this week may not be assigned yet. You can still swap the available days, or try another week above.'] = 'ملحوظة: انت ظاهر أواف في أيام أكتر بكتير من الطبيعي في الأسبوع ده — ممكن شيفتات جزء من الأسبوع لسه ما اتعينتش. تقدر تبدّل الأيام المتاحة عادي، أو جرّب أسبوع تاني من فوق.';
+AR['No day can be swapped this week: you appear off every day this week, so your shifts for this week are probably not assigned yet. Try another week above, or ask your admin to assign the schedule first.'] = 'مفيش يوم ينفع يتبدل في الأسبوع ده: انت ظاهر أواف كل يوم في الأسبوع، فغالبًا شيفتات الأسبوع ده لسه ما اتعينتش. جرّب أسبوع تاني من فوق، أو اطلب من الأدمن يعيّن الجدول الأول.';
+
 // دمج قاموس الأدمن القديم (admin-translations.js) — المفاتيح اللي مكتوبة فوق ليها الأولوية دايماً
 try {
   const legacy = (globalThis.GOPS_ADMIN_I18N && globalThis.GOPS_ADMIN_I18N.ui) || {};

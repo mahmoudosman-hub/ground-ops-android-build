@@ -100,9 +100,14 @@ export function createRequestsView({ api, onChange }) {
   // date_from = يوم أواف الزميل (الكابتن شغال فيه دلوقتي وهيبقى أواف) · date_b = يوم أواف الكابتن (هيشتغله).
   async function swapOff() {
     let days = null;
-    try { const r = await api.call('getMySchedule', { days: 14 }); days = (r && r.days) || null; } catch (e) { days = null; }
+    // d115: 28 يوم (السيرفر بيقبل لحد 31) عشان اختيار الأسبوع يغطي 4 أسابيع زي الأدمن — من غير تعديل سيرفر
+    try { const r = await api.call('getMySchedule', { days: 28 }); days = (r && r.days) || null; } catch (e) { days = null; }
     if (!days || !days.length) return swapOffManual();
-    let partner = null, sending = false;
+    let partner = null, sending = false, period = 0;
+    const today0 = days[0].date;
+    const PERIODS = [0, 1, 2, 3].map((i) => ({ from: addDays(today0, i * 7), to: addDays(today0, i * 7 + 6),
+      label: ['Current week', 'Next week', 'In 2 weeks', 'In 3 weeks'][i] }));
+    const inPeriod = (d) => d >= PERIODS[period].from && d <= PERIODS[period].to;
     let pairs = [{ mine: '', theirs: '' }]; // mine = date_b · theirs = date_from
     const lbl = (d) => `${weekday(d)} ${d.slice(8)}/${d.slice(5, 7)}`;
     const byDate = {}; days.forEach((d) => { byDate[d.date] = d; });
@@ -131,7 +136,9 @@ export function createRequestsView({ api, onChange }) {
     }
     q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 250); });
 
+    const periodBox = h('div', { id: 'swapoff-periods' }); // d115: أزرار اختيار الأسبوع فوق الكروت
     const cardsBox = h('div', { id: 'swapoff-cards' });
+    const schedAlert = h('div', { id: 'swapoff-sched-alert' }); // d115: تنبيه لو جدول الكابتن نفسه ناقص التعيينات
     const summary = h('div', { class: 'swap-summary', id: 'swapoff-summary' });
     const err = h('p', { class: 'form-error', id: 'swapoff-error', hidden: true });
     const noteIn = h('textarea', { id: 'swapoff-note', rows: 2, maxlength: 300, placeholder: t('Note (optional)') });
@@ -175,18 +182,34 @@ export function createRequestsView({ api, onChange }) {
 
     function render() {
       chosenLine.textContent = partner ? t('Selected: {n}', { n: `${partner.name} (${partner.employee_id})` }) : t('Nobody selected yet.');
-      const mineDays = days.filter((d) => !d.assignment);
+      // d115: أزرار الفترات — الاختيار من فترة بيفضل محفوظ لو بدّلت (الملخص بيوريه)
+      const rng = (p) => `${p.from.slice(8)}/${p.from.slice(5, 7)} – ${p.to.slice(8)}/${p.to.slice(5, 7)}`;
+      mount(periodBox, [h('small', { class: 'hint' }, t('Which week are you editing the days off in?')),
+        h('div', { class: 'tabs', role: 'tablist' }, PERIODS.map((p, i) =>
+          h('button', { type: 'button', class: 'btn btn-small' + (period === i ? ' active' : ''), dataset: { period: String(i) },
+            'aria-pressed': period === i ? 'true' : 'false',
+            on: { click: () => { period = i; render(); } } }, t(p.label), ' · ', rng(p))))]);
+      const mineDays = days.filter((d) => !d.assignment && inPeriod(d.date));
       mount(cardsBox, h('div', { class: 'swap-cards' },
         h('div', { class: 'swap-card swap-card-a', id: 'swapoff-mine' },
           h('strong', {}, '🟢 ' + t('Your days off')),
           h('p', { class: 'hint', style: 'margin:4px 0 0' }, t('Pick the day you give up')),
-          h('div', { class: 'chips' }, mineDays.length ? mineDays.map(mineChip) : h('span', { class: 'chip' }, t('No days off in the next two weeks')))),
+          h('div', { class: 'chips' }, mineDays.length ? mineDays.map(mineChip) : h('span', { class: 'chip' }, t('No days off this week')))),
         h('div', { class: 'swap-card swap-card-b', id: 'swapoff-theirs' },
           h('strong', {}, '🟠 ' + (partner ? t('Days off of {p}', { p: partner.name }) : t("Your colleague's days off"))),
           partner
             ? h('p', { class: 'hint', style: 'margin:4px 0 0' }, t('Pick his day off that you take - you choose it yourself, he already knows about the swap.'))
             : h('p', { class: 'hint', style: 'margin:4px 0 0' }, t('Choose your colleague first - then pick his day off here.')),
-          partner ? h('div', { class: 'chips' }, days.map(theirsChip)) : null)));
+          partner ? h('div', { class: 'chips' }, days.filter((d) => inPeriod(d.date)).map(theirsChip)) : null)));
+      /* d115: نفس لخبطة الأدمن — اليوم اللي مالوش تعيين بيبان أواف، فلو شيفتات الأسبوع
+         لسه ما اتعينتش الكابتن يبان أواف كل يوم وكل أيام زميله مقفولة. أكتر من 3 أواف
+         (من غير إجازة) في أسبوع واحد = جدول ناقص غالبًا (الطبيعي يومين/أسبوع). */
+      const myOffCount = days.filter((d) => inPeriod(d.date) && !d.assignment && !d.leave).length;
+      const myWorkCount = days.filter((d) => inPeriod(d.date) && d.assignment && !d.leave).length;
+      mount(schedAlert, myOffCount > 3 ? [h('div', { class: 'alert alert-warn', id: myWorkCount ? 'swapoff-schedwarn' : 'swapoff-noswap', style: 'margin-top:10px' },
+        myWorkCount
+          ? t('Note: you appear off on far more days than usual this week - your shifts for part of this week may not be assigned yet. You can still swap the available days, or try another week above.')
+          : t('No day can be swapped this week: you appear off every day this week, so your shifts for this week are probably not assigned yet. Try another week above, or ask your admin to assign the schedule first.'))] : []);
       const ready = complete(), nodes = [];
       if (partner && ready.length) {
         ready.forEach((p, i) => {
@@ -256,7 +279,9 @@ export function createRequestsView({ api, onChange }) {
     modal = openModal({ title: t('Swap days off'), body: h('div', { id: 'swapoff-form' },
       h('p', { class: 'hint' }, t('Tap one of your days off and one of his - that is one swap. Tap another pair if you are swapping both days.')),
       h('div', { class: 'field' }, h('label', { for: 'swapoff-partner-q' }, t('The other captain'), h('span', { class: 'req' }, ' *')), q, results, chosenLine),
+      periodBox,
       cardsBox,
+      schedAlert,
       summary,
       h('div', { class: 'field' }, h('label', { for: 'swapoff-note' }, t('Note (optional)')), noteIn),
       err,
