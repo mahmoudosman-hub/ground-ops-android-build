@@ -772,6 +772,52 @@ AR['Other leave'] = 'إجازة أخرى';
 AR['Shift swap'] = 'تبديل وردية';
 AR['Days-off swap'] = 'تبديل أيام راحة';
 
+// d111 — تبديل الأواف بالدوس على الأيام (أدمن + كابتن)
+AR['Tap a day off from each captain - the swap is built for you below.'] = 'دوس على يوم أواف من كل كابتن — التبديلة هتتكون تحت لوحدها.';
+AR['Pick the day he gives up'] = 'اختار اليوم اللي هيسيبه';
+AR['Add a second swap (optional)'] = 'إضافة تبديلة تانية (اختياري)';
+AR['Remove second swap'] = 'إلغاء التبديلة التانية';
+AR['Second swap: tap one more day from each captain (badge 2).'] = 'التبديلة التانية: دوس على يوم كمان من كل كابتن (علامة 2).';
+AR['{a} will be off {x} instead of {y}'] = '{a} هيبقى أواف {x} بدل {y}';
+AR['1. Your days off - pick the one you give'] = '1. أيام أوافك — اختار اليوم اللي هتسيبه';
+AR['2. Your work days - pick the one you want off'] = '2. أيام شغلك — اختار اليوم اللي عايزه أواف';
+AR['You will be off {x} instead of {y} - the other captain covers {x} and you cover {y}.'] = 'هتبقى أواف {x} بدل {y} — زميلك هيغطي {x} وانت هتغطي {y}.';
+AR['Tap one day from each section - the result appears here.'] = 'دوس على يوم من كل قسم — النتيجة هتظهر هنا.';
+AR['Pick one day from each section.'] = 'اختار يوم من كل قسم.';
+AR['No work days in the next two weeks'] = 'مفيش أيام شغل في الأسبوعين الجايين';
+
+// d113 — فورم الكابتن v3: كارت أوافك + كارت أواف زميلك (بيختار أيامه بنفسه)، زوج أو زوجين
+AR['Tap one of your days off and one of his - that is one swap. Tap another pair if you are swapping both days.'] = 'دوس على يوم أواف من عندك ويوم أواف من عنده — دي تبديلة واحدة. ولو هتبدلوا اليومين، دوس على زوج تاني.';
+AR['Searching...'] = 'بدوّر...';
+AR['Pick the day you give up'] = 'اختار اليوم اللي هتسيبه';
+AR['No days off in the next two weeks'] = 'مفيش أيام راحة في الأسبوعين الجايين';
+AR['Your days off'] = 'أيام أوافك';
+AR['Days off of {p}'] = 'أيام أواف {p}';
+AR["Your colleague's days off"] = 'أيام أواف زميلك';
+AR['Pick his day off that you take - you choose it yourself, he already knows about the swap.'] = 'اختار يوم أوافه اللي هتاخده — انت بتختاره بنفسك، هو عارف بالتبديلة أصلًا.';
+AR['Choose your colleague first - then pick his day off here.'] = 'اختار زميلك الأول — وبعدين اختار يوم أوافه من هنا.';
+AR['You are on leave that day'] = 'انت في إجازة في اليوم ده';
+AR['You are off that day too'] = 'انت أواف في اليوم ده برضه';
+AR['You are on leave'] = 'انت في إجازة';
+AR['You are off too'] = 'انت أواف برضه';
+AR['Swap {n}: you will be off {x} instead of {y} \u21c4 {p} will be off {y} instead of {x}.'] = 'تبديلة {n}: هتبقى أواف {x} بدل {y} \u21c4 {p} هيبقى أواف {y} بدل {x}.';
+AR['Choose your colleague above first.'] = 'اختار زميلك من فوق الأول.';
+AR['Tap one of your days off and one of his - that is one swap.'] = 'دوس على يوم أواف من عندك ويوم أواف من عنده — دي تبديلة واحدة.';
+AR['Good - now tap one of his days off to complete the swap.'] = 'تمام — دلوقتي دوس على يوم أواف من عنده عشان تكمّل التبديلة.';
+AR['Good - now tap one of your days off to complete the swap.'] = 'تمام — دلوقتي دوس على يوم أواف من عندك عشان تكمّل التبديلة.';
+AR['Swap {n}'] = 'تبديلة {n}';
+AR['Remove swap {n}'] = 'إلغاء التبديلة {n}';
+AR['Complete the second swap or remove it.'] = 'كمّل التبديلة التانية أو الغيها.';
+AR['Before'] = 'قبل التبديل';
+AR['After'] = 'بعد التبديل';
+AR['You'] = 'انت';
+AR['off {d}'] = 'أواف {d}';
+
+// d114 — الشيفتات بتتبدل مع أيام الأواف: مين هيغطي شيفت مين
+AR["{d}: {b} covers {a}'s shift {s} \u00b7 {a} off"] = '{d}: {b} هيغطي شيفت {a} {s} \u00b7 و{a} أواف';
+AR['{d}: {p} covers your shift {s} \u00b7 you off'] = '{d}: {p} هيغطي شيفتك {s} \u00b7 وانت أواف';
+AR["{d}: you cover {p}'s shift \u00b7 {p} off"] = '{d}: انت هتغطي شيفت {p} \u00b7 و{p} أواف';
+
 // دمج قاموس الأدمن القديم (admin-translations.js) — المفاتيح اللي مكتوبة فوق ليها الأولوية دايماً
 try {
   const legacy = (globalThis.GOPS_ADMIN_I18N && globalThis.GOPS_ADMIN_I18N.ui) || {};

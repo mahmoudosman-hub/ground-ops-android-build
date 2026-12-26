@@ -229,6 +229,21 @@ input[type=checkbox] { width: 24px; height: 24px; min-height: 0; accent-color: v
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: var(--gap); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .chip { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-size: .85rem; }
+/* d111: تبديل الأواف بالدوس — كارت لكل كابتن بلون، chips قابلة للدوس، ملخص فوري */
+.swap-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .swap-cards { grid-template-columns: 1fr; } }
+.swap-card { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--card); }
+.swap-card-a { border-color: var(--ok); }
+.swap-card-b { border-color: var(--brand); }
+.chip-btn { cursor: pointer; color: var(--text); font: inherit; min-height: 36px; position: relative; }
+.chip-btn:hover:not(:disabled) { border-color: var(--brand); }
+.chip-sel-a { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
+.chip-sel-b { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+.chip-dim { opacity: .45; }
+.chip-btn:disabled { cursor: not-allowed; }
+.chip-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-inline-end: 6px; border-radius: 50%; background: #fff; color: #411517; font-size: .72rem; font-weight: 800; vertical-align: -3px; }
+.swap-summary { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok); border-radius: var(--radius); padding: 10px 12px; font-weight: 600; }
+
 
 /* ---- Spinner / empty ---- */
 .empty { color: var(--muted); padding: 14px; text-align: center; }
@@ -436,3 +451,13 @@ small { color: var(--muted); font-size: .85rem; }
 .brk-timer.brk-over { color: var(--bad); background: var(--bad-bg); border-color: #F1B5B1; animation: brkPulse 1.6s ease-in-out infinite; }
 .brk-total { font-size: .78rem; color: var(--muted); }
 @keyframes brkPulse { 50% { opacity: .5; } }
+
+/* d113 — فورم تبديل الأواف بتاع الكابتن: اختيار زميل + كارتين (أوافك / أوافه) */
+#swapoff-form .chip-btn { min-height: 44px; padding: 8px 14px; }
+.swapoff-partner-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: start; min-height: 48px; padding: 10px 12px; margin-top: 6px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+.swapoff-partner-row:hover { border-color: var(--brand); }
+.swapoff-partner-sel { border-color: var(--brand); background: var(--brand-bg); }
+.swap-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.swap-table th, .swap-table td { padding: 5px 6px; border-top: 1px solid var(--ok); text-align: center; }
+.swap-table td:first-child { text-align: start; font-weight: 700; }
+.swap-shift-line { font-weight: 700; }

@@ -56,14 +56,14 @@ export async function uploadProofAndSubmit(api, requestId, files, onProgress) {
 }
 
 /* ---------------- Requests ---------------- */
-function partnerPicker(api) {
+function partnerPicker(api, onPick) {
   let chosen = null; const out = h('p', { class: 'hint', id: 'partner-chosen' }, t('Nobody selected yet.')), list = h('div', { id: 'partner-results' }), q = h('input', { type: 'search', id: 'partner-q', placeholder: t('Type part of the colleague name'), autocomplete: 'off', maxlength: 40 });
   const search = async () => {
     mount(list, spinner());
     try {
       const r = await api.call('searchColleagues', { q: q.value.trim() });
       if (!r.items.length) return mount(list, emptyState(t('No colleague found.')));
-      mount(list, ...r.items.map((i) => button(`${i.name} (${i.employee_id})`, { small: true, on: { click: () => { chosen = i; mount(out, t('Selected: {n}', { n: `${i.name} (${i.employee_id})` })); mount(list); } } })));
+      mount(list, ...r.items.map((i) => button(`${i.name} (${i.employee_id})`, { small: true, on: { click: () => { chosen = i; if (onPick) onPick(i); mount(out, t('Selected: {n}', { n: `${i.name} (${i.employee_id})` })); mount(list); } } })));
     } catch (e) { mount(list, errorBox(e)); }
   };
   return { value: () => chosen, el: h('div', { class: 'field' }, h('label', { for: 'partner-q' }, t('The other captain'), h('span', { class: 'req' }, ' *')), h('div', { class: 'btn-row' }, q, button(t('Search'), { id: 'btn-partner-search', on: { click: search } })), list, out) };
@@ -85,11 +85,185 @@ export function createRequestsView({ api, onChange }) {
       h('p', { class: 'hint' }, t('You and the other captain both work on this date with different shifts. After you send it, the other captain must agree, then the admin must approve.')), picker.el,
       async (v) => { await api.call('createRequest', { type: 'SHIFT_SWAP', partner_id: needPartner(picker), date_from: v.date_from, note: v.note || undefined }); done(t('Request sent to the other captain')); });
   }
-  function swapOff() {
+  // d111/d113: تبديل الأواف بالدوس على الأيام بدل تواريخ خام — أيام أواف الكابتن من getMySchedule.
+  // لو الجدول ماجاش، بنرجع للفورم اليدوي القديم زي ما هو. الـpayload نفسه بالظبط (date_from/date_b).
+  function swapOffManual() {
     const picker = partnerPicker(api);
     formModal(t('Swap days off'), [{ name: 'date_from', label: 'A day you work now (you will be off)', type: 'date', required: true, min: todayLocal() }, { name: 'date_b', label: 'A day you are off now (you will work)', type: 'date', required: true, min: todayLocal() }, { name: 'note', label: 'Note (optional)', type: 'textarea', max: 300 }],
       h('p', { class: 'hint' }, t('The other captain is off on your first date and works on your second date, and takes your working day while you take theirs.')), picker.el,
       async (v) => { await api.call('createRequest', { type: 'OFF_SWAP', partner_id: needPartner(picker), date_from: v.date_from, date_b: v.date_b, note: v.note || undefined }); done(t('Request sent to the other captain')); });
+  }
+  // d113: فورم الكابتن v3 — كل كابتن عنده يومين أواف في الأسبوع، والسواب يوم أو اليومين حسب الحالة.
+  // الكابتن بيختار زميله من قائمة بحث، وبعدين يدوس على يوم أواف من عنده (كارت أخضر، من getMySchedule)
+  // ويوم أواف من عند زميله (كارت برتقالي، بيختاره بنفسه — زميله عارف بالتبديلة أصلًا، فمفيش endpoint جديد).
+  // زوج واحد أو زوجين (علامة 1 و2)، وكل زوج بيتبعت طلب OFF_SWAP لوحده زي الأدمن بالظبط:
+  // date_from = يوم أواف الزميل (الكابتن شغال فيه دلوقتي وهيبقى أواف) · date_b = يوم أواف الكابتن (هيشتغله).
+  async function swapOff() {
+    let days = null;
+    try { const r = await api.call('getMySchedule', { days: 14 }); days = (r && r.days) || null; } catch (e) { days = null; }
+    if (!days || !days.length) return swapOffManual();
+    let partner = null, sending = false;
+    let pairs = [{ mine: '', theirs: '' }]; // mine = date_b · theirs = date_from
+    const lbl = (d) => `${weekday(d)} ${d.slice(8)}/${d.slice(5, 7)}`;
+    const byDate = {}; days.forEach((d) => { byDate[d.date] = d; });
+    const complete = () => pairs.filter((p) => p.mine && p.theirs);
+    const partial = () => pairs.some((p) => (p.mine && !p.theirs) || (!p.mine && p.theirs));
+
+    /* اختيار الزميل: بحث وانت بتكتب، والنتائج صفوف تدوس عليها */
+    const q = h('input', { type: 'search', id: 'swapoff-partner-q', placeholder: t('Type part of the colleague name'), autocomplete: 'off', maxlength: 40 });
+    const results = h('div', { id: 'swapoff-partner-results' });
+    const chosenLine = h('p', { class: 'hint', id: 'swapoff-partner-chosen' }, t('Nobody selected yet.'));
+    let seq = 0, timer = null;
+    async function search() {
+      const my = ++seq, query = q.value.trim();
+      mount(results, h('p', { class: 'hint' }, t('Searching...')));
+      try {
+        const r = await api.call('searchColleagues', { q: query });
+        if (my !== seq) return;
+        const items = (r && r.items) || [];
+        if (!items.length) return mount(results, h('p', { class: 'hint' }, query ? t('No colleague found.') : t('Type part of the colleague name')));
+        mount(results, items.map((i) => h('button', { type: 'button', class: 'swapoff-partner-row' + (partner && partner.employee_id === i.employee_id ? ' swapoff-partner-sel' : ''),
+          dataset: { id: i.employee_id },
+          on: { click: () => { partner = i; q.value = i.name; mount(results); render(); } } },
+          h('strong', {}, i.name), ' ', h('small', { class: 'hint' }, i.employee_id),
+          partner && partner.employee_id === i.employee_id ? ' ✓' : null)));
+      } catch (e) { if (my === seq) mount(results, errorBox(e)); }
+    }
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 250); });
+
+    const cardsBox = h('div', { id: 'swapoff-cards' });
+    const summary = h('div', { class: 'swap-summary', id: 'swapoff-summary' });
+    const err = h('p', { class: 'form-error', id: 'swapoff-error', hidden: true });
+    const noteIn = h('textarea', { id: 'swapoff-note', rows: 2, maxlength: 300, placeholder: t('Note (optional)') });
+
+    function pick(side, date) {
+      const at = pairs.findIndex((p) => p[side] === date);
+      if (at >= 0) pairs[at][side] = ''; // دوسة تانية على نفس اليوم بتلغي اختياره
+      else {
+        let target = pairs.find((p) => !p[side]);
+        if (!target && pairs.length < 2) { target = { mine: '', theirs: '' }; pairs.push(target); }
+        if (!target) target = pairs[1]; // زوجين كاملين: الاختيار الجديد بيحل محل طرف الزوج التاني
+        target[side] = date;
+      }
+      if (pairs.length > 1 && !pairs[1].mine && !pairs[1].theirs) pairs.pop();
+      render();
+    }
+    const badgeOf = (side, date) => { const i = pairs.findIndex((p) => p[side] === date); return i >= 0 ? h('span', { class: 'chip-badge' }, String(i + 1)) : null; };
+
+    function mineChip(d) {
+      const sel = pairs.some((p) => p.mine === d.date);
+      return h('button', { type: 'button', disabled: !!d.leave,
+        class: 'chip chip-btn' + (sel ? ' chip-sel-a' : '') + (d.leave ? ' chip-dim' : ''),
+        dataset: { date: d.date, side: 'mine' }, 'aria-pressed': sel ? 'true' : 'false',
+        on: { click: () => pick('mine', d.date) } },
+        badgeOf('mine', d.date), lbl(d.date),
+        d.leave ? h('small', {}, ' · ' + t('On leave')) : null,
+        d.pending && d.pending.length ? h('small', { style: 'opacity:.75' }, ' · ' + t('request pending')) : null);
+    }
+    function theirsChip(d) {
+      // يوم أواف الزميل لازم يكون يوم الكابتن شغال فيه (هيبقى أواف فيه) — أيام أواف/إجازة الكابتن معطلة
+      const ok = !!d.assignment && !d.leave, sel = pairs.some((p) => p.theirs === d.date);
+      return h('button', { type: 'button', disabled: !ok,
+        class: 'chip chip-btn' + (sel ? ' chip-sel-b' : '') + (!ok ? ' chip-dim' : ''),
+        dataset: { date: d.date, side: 'theirs' }, 'aria-pressed': sel ? 'true' : 'false',
+        title: ok ? '' : t(d.leave ? 'You are on leave that day' : 'You are off that day too'),
+        on: { click: () => pick('theirs', d.date) } },
+        badgeOf('theirs', d.date), lbl(d.date),
+        ok ? h('small', {}, ` · ${d.assignment.start_time}-${d.assignment.end_time}`)
+          : h('small', {}, ' · ' + t(d.leave ? 'You are on leave' : 'You are off too')));
+    }
+
+    function render() {
+      chosenLine.textContent = partner ? t('Selected: {n}', { n: `${partner.name} (${partner.employee_id})` }) : t('Nobody selected yet.');
+      const mineDays = days.filter((d) => !d.assignment);
+      mount(cardsBox, h('div', { class: 'swap-cards' },
+        h('div', { class: 'swap-card swap-card-a', id: 'swapoff-mine' },
+          h('strong', {}, '🟢 ' + t('Your days off')),
+          h('p', { class: 'hint', style: 'margin:4px 0 0' }, t('Pick the day you give up')),
+          h('div', { class: 'chips' }, mineDays.length ? mineDays.map(mineChip) : h('span', { class: 'chip' }, t('No days off in the next two weeks')))),
+        h('div', { class: 'swap-card swap-card-b', id: 'swapoff-theirs' },
+          h('strong', {}, '🟠 ' + (partner ? t('Days off of {p}', { p: partner.name }) : t("Your colleague's days off"))),
+          partner
+            ? h('p', { class: 'hint', style: 'margin:4px 0 0' }, t('Pick his day off that you take - you choose it yourself, he already knows about the swap.'))
+            : h('p', { class: 'hint', style: 'margin:4px 0 0' }, t('Choose your colleague first - then pick his day off here.')),
+          partner ? h('div', { class: 'chips' }, days.map(theirsChip)) : null)));
+      const ready = complete(), nodes = [];
+      if (partner && ready.length) {
+        ready.forEach((p, i) => {
+          // d114: الشيفتات بتتبدل مع أيام الأواف — يوم أواف الزميل هو هيغطي شيفتك (معروفة من جدولك)،
+          // ويوم أوافك انت هتغطي شيفت زميلك (مواعيده مش معروفة هنا فمنخترعش وقت)
+          const myShift = byDate[p.theirs] && byDate[p.theirs].assignment;
+          const shiftTxt = myShift ? `${myShift.start_time}\u2192${myShift.end_time}${myShift.branch_name ? ' ' + myShift.branch_name : ''}` : '';
+          nodes.push(h('div', { style: 'margin:0 0 8px', id: 'swapoff-pair-' + i },
+            h('p', { style: 'margin:0 0 4px' },
+              t('Swap {n}: you will be off {x} instead of {y} \u21c4 {p} will be off {y} instead of {x}.', { n: i + 1, x: lbl(p.theirs), y: lbl(p.mine), p: partner.name })),
+            h('p', { class: 'swap-shift-line', id: 'swapoff-shiftline-a' + i, style: 'margin:0 0 4px' },
+              '🔁 ' + t('{d}: {p} covers your shift {s} \u00b7 you off', { d: lbl(p.theirs), p: partner.name, s: shiftTxt })),
+            h('p', { class: 'swap-shift-line', id: 'swapoff-shiftline-b' + i, style: 'margin:0' },
+              '🔁 ' + t("{d}: you cover {p}'s shift \u00b7 {p} off", { d: lbl(p.mine), p: partner.name }))));
+        });
+        const myOffs = days.filter((d) => !d.assignment && !d.leave).map((d) => d.date);
+        const myAfter = myOffs.filter((d) => !ready.some((p) => p.mine === d)).concat(ready.map((p) => p.theirs)).sort();
+        nodes.push(h('table', { class: 'swap-table' },
+          h('tr', {}, h('th', {}, ''), h('th', {}, t('Before')), h('th', {}, t('After'))),
+          h('tr', {}, h('td', {}, t('You')), h('td', {}, myOffs.map(lbl).join(' · ')), h('td', {}, h('strong', {}, myAfter.map(lbl).join(' · ')))),
+          h('tr', {}, h('td', {}, partner.name), h('td', {}, ready.map((p) => lbl(p.theirs)).join(' · ')), h('td', {}, h('strong', {}, ready.map((p) => lbl(p.mine)).join(' · '))))));
+      }
+      if (!partner) nodes.push(h('p', { style: 'margin:0' }, t('Choose your colleague above first.')));
+      else if (!ready.length && !partial()) nodes.push(h('p', { style: 'margin:0' }, t('Tap one of your days off and one of his - that is one swap.')));
+      else if (partial()) nodes.push(h('p', { style: 'margin:0' }, pairs.some((p) => p.mine && !p.theirs)
+        ? t('Good - now tap one of his days off to complete the swap.')
+        : t('Good - now tap one of your days off to complete the swap.')));
+      pairs.forEach((p, i) => {
+        if (pairs.length < 2 && !p.mine && !p.theirs) return;
+        nodes.push(h('p', { style: 'margin:8px 0 0' },
+          t('Swap {n}', { n: i + 1 }) + ': ' + (p.mine ? lbl(p.mine) : '…') + ' ⇄ ' + (p.theirs ? lbl(p.theirs) : '…') + ' ',
+          button(t('Remove swap {n}', { n: i + 1 }), { small: true, class: 'swapoff-remove', dataset: { pair: i },
+            on: { click: () => { pairs.splice(i, 1); if (!pairs.length) pairs = [{ mine: '', theirs: '' }]; render(); } } })));
+      });
+      if (pairs.length === 1 && ready.length === 1) nodes.push(h('p', { style: 'margin:8px 0 0' },
+        button(t('Add a second swap (optional)'), { small: true, id: 'btn-swapoff-pair2',
+          on: { click: () => { pairs.push({ mine: '', theirs: '' }); render(); } } })));
+      mount(summary, nodes);
+    }
+    render();
+
+    const sendBtn = button(t('Send request'), { kind: 'primary', id: 'btn-swapoff-send', on: { click: send } });
+    async function send() {
+      if (sending) return;
+      err.hidden = true;
+      try {
+        if (!partner) throw coded('VALIDATION_ERROR', t('Choose the other captain first.'));
+        const ready = complete();
+        if (!ready.length) throw coded('VALIDATION_ERROR', t('Tap one of your days off and one of his - that is one swap.'));
+        if (partial()) throw coded('VALIDATION_ERROR', t('Complete the second swap or remove it.'));
+        sending = true; sendBtn.disabled = true;
+        let sent = 0;
+        for (const p of ready) {
+          try {
+            await api.call('createRequest', { type: 'OFF_SWAP', partner_id: partner.employee_id, date_from: p.theirs, date_b: p.mine, note: noteIn.value.trim() || undefined });
+            sent++;
+          } catch (e) {
+            // نجاح جزئي: نشيل اللي اتبعت عشان إعادة المحاولة ما تبعتش المكرر
+            if (sent) { pairs = pairs.slice(sent); render(); }
+            throw coded(e.code || 'ERROR', sent ? t('{n} of the swaps were created OK, then this one failed', { n: sent }) + ': ' + errorMessage(e) : errorMessage(e));
+          }
+        }
+        done(t('Request sent to the other captain'));
+      } catch (e) { err.hidden = false; err.textContent = errorMessage(e); }
+      finally { sending = false; sendBtn.disabled = false; }
+    }
+    modal = openModal({ title: t('Swap days off'), body: h('div', { id: 'swapoff-form' },
+      h('p', { class: 'hint' }, t('Tap one of your days off and one of his - that is one swap. Tap another pair if you are swapping both days.')),
+      h('div', { class: 'field' }, h('label', { for: 'swapoff-partner-q' }, t('The other captain'), h('span', { class: 'req' }, ' *')), q, results, chosenLine),
+      cardsBox,
+      summary,
+      h('div', { class: 'field' }, h('label', { for: 'swapoff-note' }, t('Note (optional)')), noteIn),
+      err,
+      h('div', { class: 'form-actions' },
+        button(t('Close'), { on: { click: () => modal.close() } }),
+        sendBtn)) });
+    search(); // لو البحث الفاضي بيرجع قائمة، تظهر على طول؛ لو لا، بيطلب يكتب الاسم
   }
   function leave() {
     const fileInput = h('input', { type: 'file', id: 'proof-files', accept: 'image/*,application/pdf', multiple: true }), progress = h('p', { class: 'hint', id: 'proof-progress' });
