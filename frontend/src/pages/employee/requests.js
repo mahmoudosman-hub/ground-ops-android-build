@@ -105,12 +105,16 @@ export function createRequestsView({ api, onChange }) {
   // date_from = يوم أواف الزميل (الكابتن شغال فيه دلوقتي وهيبقى أواف) · date_b = يوم أواف الكابتن (هيشتغله).
   async function swapOff() {
     let days = null;
-    // d115: 28 يوم (السيرفر بيقبل لحد 31) عشان اختيار الأسبوع يغطي 4 أسابيع زي الأدمن — من غير تعديل سيرفر
+    // الأسبوع أسبوع تقويمي من الأحد للسبت زي الأدمن. getMySchedule بيبدأ من النهاردة
+    // بس (مفيش date_from) فأيام الأسبوع الحالي اللي عدت مش بتيجي أصلًا ومش بتظهر في
+    // الكروت — مفيش حاجة تتبدل في الماضي. بنطلب 28 يوم من النهاردة (السيرفر بيقبل لحد
+    // 31) وده بيغطي لحد سبت الأسبوع الرابع في كل الحالات — من غير تعديل سيرفر.
     try { const r = await api.call('getMySchedule', { days: 28 }); days = (r && r.days) || null; } catch (e) { days = null; }
     if (!days || !days.length) return swapOffManual();
     let partner = null, sending = false, period = 0;
-    const today0 = days[0].date;
-    const PERIODS = [0, 1, 2, 3].map((i) => ({ from: addDays(today0, i * 7), to: addDays(today0, i * 7 + 6),
+    const today0 = todayLocal();
+    const sunday0 = addDays(today0, -new Date(today0 + 'T12:00:00Z').getUTCDay()); // أحد الأسبوع الحالي
+    const PERIODS = [0, 1, 2, 3].map((i) => ({ from: addDays(sunday0, i * 7), to: addDays(sunday0, i * 7 + 6),
       label: ['Current week', 'Next week', 'In 2 weeks', 'In 3 weeks'][i] }));
     const inPeriod = (d) => d >= PERIODS[period].from && d <= PERIODS[period].to;
     let pairs = [{ mine: '', theirs: '' }]; // mine = date_b · theirs = date_from
