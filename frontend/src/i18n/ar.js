@@ -831,6 +831,13 @@ AR['Note: {names} has far more days off than usual this week - shifts for part o
 AR['Note: you appear off on far more days than usual this week - your shifts for part of this week may not be assigned yet. You can still swap the available days, or try another week above.'] = 'ملحوظة: انت ظاهر أواف في أيام أكتر بكتير من الطبيعي في الأسبوع ده — ممكن شيفتات جزء من الأسبوع لسه ما اتعينتش. تقدر تبدّل الأيام المتاحة عادي، أو جرّب أسبوع تاني من فوق.';
 AR['No day can be swapped this week: you appear off every day this week, so your shifts for this week are probably not assigned yet. Try another week above, or ask your admin to assign the schedule first.'] = 'مفيش يوم ينفع يتبدل في الأسبوع ده: انت ظاهر أواف كل يوم في الأسبوع، فغالبًا شيفتات الأسبوع ده لسه ما اتعينتش. جرّب أسبوع تاني من فوق، أو اطلب من الأدمن يعيّن الجدول الأول.';
 
+// تبسيط تبديل الأواف — اليوم التاني اختياري، وإجازة حقيقية مميزة عن الأواف
+AR['Add another day (optional)'] = 'أضف يوم تاني (اختياري)';
+AR['Casual leave'] = 'إجازة اعتيادية';
+AR['Tap one of your days off and one of his - that is one swap. A second day is optional.'] = 'دوس على يوم أواف من عندك ويوم أواف من عنده — دي تبديلة واحدة. اليوم التاني اختياري.';
+AR['You have no shift that day'] = 'مالكش شيفت في اليوم ده';
+AR['You have no shift'] = 'مالكش شيفت';
+
 // دمج قاموس الأدمن القديم (admin-translations.js) — المفاتيح اللي مكتوبة فوق ليها الأولوية دايماً
 try {
   const legacy = (globalThis.GOPS_ADMIN_I18N && globalThis.GOPS_ADMIN_I18N.ui) || {};

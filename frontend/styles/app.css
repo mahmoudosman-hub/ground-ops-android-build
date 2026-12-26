@@ -240,6 +240,7 @@ input[type=checkbox] { width: 24px; height: 24px; min-height: 0; accent-color: v
 .chip-sel-a { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 700; }
 .chip-sel-b { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
 .chip-dim { opacity: .45; }
+.chip-leave { font-size: .78rem; } /* إجازة حقيقية: صغيرة وباهتة ومكتوب نوعها — مش أواف */
 .chip-btn:disabled { cursor: not-allowed; }
 .chip-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-inline-end: 6px; border-radius: 50%; background: #fff; color: #411517; font-size: .72rem; font-weight: 800; vertical-align: -3px; }
 .swap-summary { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok); border-radius: var(--radius); padding: 10px 12px; font-weight: 600; }

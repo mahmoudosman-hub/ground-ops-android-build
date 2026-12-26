@@ -10,6 +10,11 @@ export const MAX_PDF_BYTES = 1000000;
 const coded = (code, msg) => Object.assign(new Error(msg), { code });
 const TYPE_LABEL = { SHIFT_SWAP: 'Shift swap', OFF_SWAP: 'Days-off swap', EARLY_LEAVE: 'Early leave', LATE_PERMISSION: 'Late permission' }; // d95: كان بينزل الخام LATE_PERMISSION في الجداول
 const LEAVE_LABEL = { ANNUAL: 'Annual leave', CASUAL: 'Casual leave', SICK: 'Sick leave', OTHER: 'Other leave' };
+/* أيام الأواف بتيجي من الروستر كـ leave:{leave_type:'OFF'} و off:false — فاليوم أواف لو
+   off أو إجازته نوعها OFF (ومفيش شيفت)، والإجازة الحقيقية أي نوع غير OFF. التعامل
+   الدفاعي ده بيخلي الشاشات شغالة صح سواء السيرفر صلّح scheduleFor أو لسه. */
+const isOffDay = (d) => !!d && !d.assignment && (!!d.off || !!(d.leave && d.leave.leave_type === 'OFF'));
+const isLvDay = (d) => !!d && !!(d.leave && d.leave.leave_type !== 'OFF');
 export const requestTypeLabel = (r) => t(r.type === 'LEAVE' ? (LEAVE_LABEL[r.leave_type] || 'Leave') : (TYPE_LABEL[r.type] || r.type));
 const weekday = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString(getLang() === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'short', timeZone: 'UTC' }); // d79: كانت بلمغة الجهاز — بتظهر Wed في النسخة العربية
 
@@ -25,7 +30,7 @@ export function createScheduleView({ api }) {
         h('p', { class: 'hint' }, t('{e} per year · used {u} · waiting for approval {p}. Casual leave is taken from the same balance. At most {w} leave days per week.', { e: b.entitlement, u: b.used, p: b.pending, w: b.per_week_limit }))),
       h('section', { class: 'card' }, h('h2', {}, t('My schedule - next 14 days')), h('ul', { class: 'sched-list', id: 'schedule-list' }, r.days.map((d) => {
         const a = d.assignment, what = a ? h('span', {}, h('strong', {}, `${a.start_time} - ${a.end_time}`), ' · ', a.branch_name, a.end_overridden ? h('span', {}, ' ', badge('EARLY_LEAVE_SET', t('early leave'))) : null)
-          : d.leave ? badge(d.leave.leave_type === 'SICK' ? 'ON_LEAVE' : 'ON_LEAVE', t(LEAVE_LABEL[d.leave.leave_type] || 'Leave')) : h('span', { class: 'hint' }, t('Day off'));
+          : isLvDay(d) ? badge('ON_LEAVE', t(LEAVE_LABEL[d.leave.leave_type] || 'Leave')) : h('span', { class: 'hint' }, t('Day off'));
         return h('li', { class: d.date === todayLocal() ? 'today' : '', 'data-date': d.date }, h('span', { class: 'day' }, `${weekday(d.date)} ${fmtDate(d.date)}`), ' ', what, d.pending.length ? h('span', {}, ' ', badge('PENDING_ADMIN', t('request pending'))) : null);
       }))));
     } catch (e) { mount(el, errorBox(e), button(t('Retry'), { on: { click: refresh } })); }
@@ -138,7 +143,6 @@ export function createRequestsView({ api, onChange }) {
 
     const periodBox = h('div', { id: 'swapoff-periods' }); // d115: أزرار اختيار الأسبوع فوق الكروت
     const cardsBox = h('div', { id: 'swapoff-cards' });
-    const schedAlert = h('div', { id: 'swapoff-sched-alert' }); // d115: تنبيه لو جدول الكابتن نفسه ناقص التعيينات
     const summary = h('div', { class: 'swap-summary', id: 'swapoff-summary' });
     const err = h('p', { class: 'form-error', id: 'swapoff-error', hidden: true });
     const noteIn = h('textarea', { id: 'swapoff-note', rows: 2, maxlength: 300, placeholder: t('Note (optional)') });
@@ -158,26 +162,26 @@ export function createRequestsView({ api, onChange }) {
     const badgeOf = (side, date) => { const i = pairs.findIndex((p) => p[side] === date); return i >= 0 ? h('span', { class: 'chip-badge' }, String(i + 1)) : null; };
 
     function mineChip(d) {
-      const sel = pairs.some((p) => p.mine === d.date);
-      return h('button', { type: 'button', disabled: !!d.leave,
-        class: 'chip chip-btn' + (sel ? ' chip-sel-a' : '') + (d.leave ? ' chip-dim' : ''),
+      const sel = pairs.some((p) => p.mine === d.date), lv = isLvDay(d);
+      return h('button', { type: 'button', disabled: lv,
+        class: 'chip chip-btn' + (sel ? ' chip-sel-a' : '') + (lv ? ' chip-dim chip-leave' : ''),
         dataset: { date: d.date, side: 'mine' }, 'aria-pressed': sel ? 'true' : 'false',
         on: { click: () => pick('mine', d.date) } },
         badgeOf('mine', d.date), lbl(d.date),
-        d.leave ? h('small', {}, ' · ' + t('On leave')) : null,
+        lv ? h('small', {}, ' · ' + t(LEAVE_LABEL[d.leave.leave_type] || 'On leave')) : null,
         d.pending && d.pending.length ? h('small', { style: 'opacity:.75' }, ' · ' + t('request pending')) : null);
     }
     function theirsChip(d) {
       // يوم أواف الزميل لازم يكون يوم الكابتن شغال فيه (هيبقى أواف فيه) — أيام أواف/إجازة الكابتن معطلة
-      const ok = !!d.assignment && !d.leave, sel = pairs.some((p) => p.theirs === d.date);
+      const ok = !!d.assignment && !isLvDay(d), sel = pairs.some((p) => p.theirs === d.date), lv = isLvDay(d);
       return h('button', { type: 'button', disabled: !ok,
         class: 'chip chip-btn' + (sel ? ' chip-sel-b' : '') + (!ok ? ' chip-dim' : ''),
         dataset: { date: d.date, side: 'theirs' }, 'aria-pressed': sel ? 'true' : 'false',
-        title: ok ? '' : t(d.leave ? 'You are on leave that day' : 'You are off that day too'),
+        title: ok ? '' : t(lv ? 'You are on leave that day' : isOffDay(d) ? 'You are off that day too' : 'You have no shift that day'),
         on: { click: () => pick('theirs', d.date) } },
         badgeOf('theirs', d.date), lbl(d.date),
         ok ? h('small', {}, ` · ${d.assignment.start_time}-${d.assignment.end_time}`)
-          : h('small', {}, ' · ' + t(d.leave ? 'You are on leave' : 'You are off too')));
+          : h('small', {}, ' · ' + t(lv ? 'You are on leave' : isOffDay(d) ? 'You are off too' : 'You have no shift')));
     }
 
     function render() {
@@ -189,7 +193,7 @@ export function createRequestsView({ api, onChange }) {
           h('button', { type: 'button', class: 'btn btn-small' + (period === i ? ' active' : ''), dataset: { period: String(i) },
             'aria-pressed': period === i ? 'true' : 'false',
             on: { click: () => { period = i; render(); } } }, t(p.label), ' · ', rng(p))))]);
-      const mineDays = days.filter((d) => !d.assignment && inPeriod(d.date));
+      const mineDays = days.filter((d) => (isOffDay(d) || isLvDay(d)) && inPeriod(d.date));
       mount(cardsBox, h('div', { class: 'swap-cards' },
         h('div', { class: 'swap-card swap-card-a', id: 'swapoff-mine' },
           h('strong', {}, '🟢 ' + t('Your days off')),
@@ -201,15 +205,6 @@ export function createRequestsView({ api, onChange }) {
             ? h('p', { class: 'hint', style: 'margin:4px 0 0' }, t('Pick his day off that you take - you choose it yourself, he already knows about the swap.'))
             : h('p', { class: 'hint', style: 'margin:4px 0 0' }, t('Choose your colleague first - then pick his day off here.')),
           partner ? h('div', { class: 'chips' }, days.filter((d) => inPeriod(d.date)).map(theirsChip)) : null)));
-      /* d115: نفس لخبطة الأدمن — اليوم اللي مالوش تعيين بيبان أواف، فلو شيفتات الأسبوع
-         لسه ما اتعينتش الكابتن يبان أواف كل يوم وكل أيام زميله مقفولة. أكتر من 3 أواف
-         (من غير إجازة) في أسبوع واحد = جدول ناقص غالبًا (الطبيعي يومين/أسبوع). */
-      const myOffCount = days.filter((d) => inPeriod(d.date) && !d.assignment && !d.leave).length;
-      const myWorkCount = days.filter((d) => inPeriod(d.date) && d.assignment && !d.leave).length;
-      mount(schedAlert, myOffCount > 3 ? [h('div', { class: 'alert alert-warn', id: myWorkCount ? 'swapoff-schedwarn' : 'swapoff-noswap', style: 'margin-top:10px' },
-        myWorkCount
-          ? t('Note: you appear off on far more days than usual this week - your shifts for part of this week may not be assigned yet. You can still swap the available days, or try another week above.')
-          : t('No day can be swapped this week: you appear off every day this week, so your shifts for this week are probably not assigned yet. Try another week above, or ask your admin to assign the schedule first.'))] : []);
       const ready = complete(), nodes = [];
       if (partner && ready.length) {
         ready.forEach((p, i) => {
@@ -225,7 +220,7 @@ export function createRequestsView({ api, onChange }) {
             h('p', { class: 'swap-shift-line', id: 'swapoff-shiftline-b' + i, style: 'margin:0' },
               '🔁 ' + t("{d}: you cover {p}'s shift \u00b7 {p} off", { d: lbl(p.mine), p: partner.name }))));
         });
-        const myOffs = days.filter((d) => !d.assignment && !d.leave).map((d) => d.date);
+        const myOffs = days.filter(isOffDay).map((d) => d.date);
         const myAfter = myOffs.filter((d) => !ready.some((p) => p.mine === d)).concat(ready.map((p) => p.theirs)).sort();
         nodes.push(h('table', { class: 'swap-table' },
           h('tr', {}, h('th', {}, ''), h('th', {}, t('Before')), h('th', {}, t('After'))),
@@ -245,7 +240,7 @@ export function createRequestsView({ api, onChange }) {
             on: { click: () => { pairs.splice(i, 1); if (!pairs.length) pairs = [{ mine: '', theirs: '' }]; render(); } } })));
       });
       if (pairs.length === 1 && ready.length === 1) nodes.push(h('p', { style: 'margin:8px 0 0' },
-        button(t('Add a second swap (optional)'), { small: true, id: 'btn-swapoff-pair2',
+        button(t('Add another day (optional)'), { small: true, id: 'btn-swapoff-pair2',
           on: { click: () => { pairs.push({ mine: '', theirs: '' }); render(); } } })));
       mount(summary, nodes);
     }
@@ -277,11 +272,10 @@ export function createRequestsView({ api, onChange }) {
       finally { sending = false; sendBtn.disabled = false; }
     }
     modal = openModal({ title: t('Swap days off'), body: h('div', { id: 'swapoff-form' },
-      h('p', { class: 'hint' }, t('Tap one of your days off and one of his - that is one swap. Tap another pair if you are swapping both days.')),
+      h('p', { class: 'hint' }, t('Tap one of your days off and one of his - that is one swap. A second day is optional.')),
       h('div', { class: 'field' }, h('label', { for: 'swapoff-partner-q' }, t('The other captain'), h('span', { class: 'req' }, ' *')), q, results, chosenLine),
       periodBox,
       cardsBox,
-      schedAlert,
       summary,
       h('div', { class: 'field' }, h('label', { for: 'swapoff-note' }, t('Note (optional)')), noteIn),
       err,
