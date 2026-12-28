@@ -55,6 +55,8 @@ export function openBreakFlow({ api, provider, schedule, kind, onDone }) {
     modal.setBody(spinner(kind === 'start' ? t('Starting break...') : t('Ending break...')));
     try {
       const res = await api.call(kind === 'start' ? 'startBreak' : 'endBreak', fixPayload(fix));
+      // S55: نجاح شكلي من غير بريك فعلي (already_started لبريك شيفت فات على سيرفر قديم) = ما اتسجلش، إعادة محاولة
+      if (kind === 'start' && !(res.break && res.break.on_break)) return fail(t('Not done'), t('Break problem'), null, run);
       modal.setBody(h('div', { class: 'alert alert-ok', id: 'break-result' }, h('strong', {}, kind === 'start' ? t('Break started') : t('Break ended')),
         h('p', {}, kind === 'start' ? t('Location tracking is paused. {r} min left.', { r: res.break.remaining_minutes }) : t('Location tracking resumes. {r} min of break left.', { r: res.break.remaining_minutes }))),
         h('div', { class: 'form-actions' }, button(t('Done'), { kind: 'primary', id: 'btn-break-done', on: { click: () => { modal.close(); onDone(res); } } })));

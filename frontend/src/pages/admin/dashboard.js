@@ -44,7 +44,9 @@ export function locationCell(r) {
   if (!st) return '-';
   // d52: ضمن مهلة الـ 15 دقيقة بنثق في آخر لوكيشن معروف — تحذير «Tracking unavailable» المؤقت متخبي عشان الكابتن يفضل ظاهر ✔ جوه الفرع
   const showUnavail = !!r.tracking_unavailable && st === 'UNKNOWN';
-  return h('span', { class: 'badges' }, badge(st), showUnavail ? badge('TRACKING_UNAVAILABLE') : (r.tracking_state && r.tracking_state !== 'ACTIVE' ? badge(r.tracking_state) : null));
+  // S55: شارة ON_BREAK من حالة التتبع ما تظهرش لو مفيش بريك فعلي في الشيفت الحالي (بريك شبح من شيفت فات)
+  const trkBadge = r.tracking_state && r.tracking_state !== 'ACTIVE' && !(r.tracking_state === 'ON_BREAK' && !r.on_break) ? badge(r.tracking_state) : null;
+  return h('span', { class: 'badges' }, badge(st), showUnavail ? badge('TRACKING_UNAVAILABLE') : trkBadge);
 }
 export const detailLink = (r) => h('a', { class: 'btn btn-small', href: `#/employee?id=${encodeURIComponent(r.employee_id)}&date=${r.work_date || ''}` }, t('Details'));
 
