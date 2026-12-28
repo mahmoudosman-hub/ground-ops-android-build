@@ -352,6 +352,7 @@ const AR = {
   // بانرات إعادة المحاولة (delivery9 / delivery36)
   'Slow connection - retrying ({a}/{b})...': 'الاتصال بطيء - إعادة المحاولة ({a}/{b})...',
   'Server is busy right now (shift change time) — retrying automatically ({a}/{b})...': 'السيرفر فيه زحمة دلوقتي (وقت تغيير الشيفتات) — بنحاول تاني تلقائي ({a}/{b})...',
+  'The server is busy. Try again in a moment.': 'السيرفر فيه زحمة دلوقتي — دوس إعادة محاولة كمان شوية، العملية ما اتسجلتش لسه.',
 
   // لوحة إشعارات الأدمن (delivery31.js)
   '📢 Send notification': '📢 إرسال إشعار',

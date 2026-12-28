@@ -18,15 +18,29 @@ import { t } from '../core/i18n.js'; // d75
   'use strict';
 
   var origFetch = window.fetch.bind(window);
-  var MAX_RETRIES = 2;
   var JITTER_ACTIONS = ['checkIn', 'checkOut', 'startBreak', 'endBreak'];
-  // d115: نداءات قراءة/خلفية — إعادة المحاولة تحصل بهدوء من غير بانر.
-  // البانر كان بيظهر فوق شاشات شغالة أصلًا (قايمة إشعارات محمّلة، تاب
-  // Requests) عشان نداء موازي في الخلفية (تحديث 120 ثانية / Poll الجرس /
-  // تعليم مقروء) اصطدم بقفل الكتابة وقت تغيير الشيفتات. البانر يفضل بس
-  // لأفعال المستخدم اللي مستني نتيجتها (حضور/بريك/موافقة/إنشاء).
-  var SILENT_ACTIONS = ['getRequests', 'getMyRequests', 'getNotifications', 'markNotificationsRead', 'warmupPing'];
+  // d116 (S53+S54): «Server is busy» ما تظهرش للمستخدم في أي مكان.
+  // كل كتابة مستخدم (حضور/بريك/موافقة/CRUD/طلبات/إعدادات/دخول...)
+  // بتعيد المحاولة تلقائيًا لحد 8 مرات بتهدئة متدرجة مع بانر
+  // «بنحاول تاني» — مع انتظار السيرفر 25 ثانية في النداء الواحد
+  // (S54) الميزانية الكلية بتعدي 4 دقايق زحمة. إعادة المحاولة
+  // آمنة: رد «مشغول» معناه العملية ما بدأتش أصلًا على السيرفر،
+  // وفوق كده الحضور/الانصراف/البريك/القرار idempotent (S53/S54).
+  var WRITE_MAX_RETRIES = 8;
+  var WRITE_BACKOFF_MS = [2000, 3000, 5000, 8000, 12000, 15000, 20000, 20000];
+  // قراءات/خلفية/نبضات: إعادة صامتة من غير بانر فوق شاشات شغالة
+  // (d115) — القايمة والجرس والتحديثات الدورية ونبضة الموقع.
+  var READ_MAX_RETRIES = 4;
+  var READ_BACKOFF_MS = [1500, 3000, 5000, 8000];
+  function isReadAction(action) {
+    return /^(get|preview|search|export)/.test(action)
+      || action === 'submitLocation' || action === 'warmupPing'
+      || action === 'markNotificationsRead' || action === 'prayStatus'
+      || action === 'registerPushToken' || action === 'unregisterPushToken'
+      || action === 'clientCrashLog';
+  }
   var busyBanner = null;
+  var inFlight = {}; // d116: نفس النداء وهو شغال = نفس الوعد (منع دوسة مزدوجة)
   var bannerUsers = 0; // d115: عدّاد — نداءين متوازيين ميطفوش بانر بعض
 
   function showBanner(text) {
@@ -61,7 +75,8 @@ import { t } from '../core/i18n.js'; // d75
     if (!parsed || !parsed.action) return origFetch(input, init);
     var action = parsed.action;
 
-    var silent = SILENT_ACTIONS.indexOf(action) >= 0;
+    var silent = isReadAction(action);
+    var maxRetries = silent ? READ_MAX_RETRIES : WRITE_MAX_RETRIES;
     function send() {
       var bannerShown = false;
       function attempt(n) {
@@ -70,13 +85,22 @@ import { t } from '../core/i18n.js'; // d75
           try { ct = (res.headers && res.headers.get && res.headers.get('content-type')) || ''; } catch (e) {}
           if (ct.indexOf('json') < 0) return res;
           return res.clone().json().then(function (j) {
-            if (!isBusyBody(j) || n >= MAX_RETRIES) return res;
+            if (!isBusyBody(j)) return res;
+            if (n >= maxRetries) {
+              // آخر محاولة: الرسالة تطلع مترجمة دايمًا، مش إنجليزي خام
+              try {
+                j.message = t('The server is busy. Try again in a moment.');
+                return new Response(JSON.stringify(j), { status: res.status, headers: { 'content-type': 'application/json' } });
+              } catch (e) { return res; }
+            }
             if (!silent) {
               if (!bannerShown) { bannerShown = true; bannerUsers++; }
-              showBanner(t('Server is busy right now (shift change time) — retrying automatically ({a}/{b})...', { a: (n + 1), b: MAX_RETRIES }));
+              showBanner(t('Server is busy right now (shift change time) — retrying automatically ({a}/{b})...', { a: (n + 1), b: maxRetries }));
             }
+            var table = silent ? READ_BACKOFF_MS : WRITE_BACKOFF_MS;
+            var backoff = table[Math.min(n, table.length - 1)] + Math.floor(Math.random() * 1000);
             return new Promise(function (resolve) {
-              setTimeout(function () { resolve(attempt(n + 1)); }, 1500 * (n + 1));
+              setTimeout(function () { resolve(attempt(n + 1)); }, backoff);
             });
           }).catch(function () { return res; });
         });
@@ -85,10 +109,21 @@ import { t } from '../core/i18n.js'; // d75
       return attempt(0).then(function (res) { done(); return res; }, function (err) { done(); throw err; });
     }
 
-    if (JITTER_ACTIONS.indexOf(action) >= 0) {
-      return new Promise(function (resolve) {
-        setTimeout(function () { resolve(send()); }, Math.floor(Math.random() * 500));
-      });
+    // d116: دوسة مزدوجة على نفس الأكشن بنفس البيانات وهي لسه
+    // شغالة (موافقة/تبديل/حفظ) ترجع نفس النتيجة بدل تنفيذين —
+    // التبديل المكرر كان ممكن يرجّع الشيفتات مكانها.
+    if (!silent) {
+      var key = action + '|' + init.body;
+      if (inFlight[key]) return inFlight[key];
+      var p = (JITTER_ACTIONS.indexOf(action) >= 0)
+        ? new Promise(function (resolve) {
+            setTimeout(function () { resolve(send()); }, Math.floor(Math.random() * 500));
+          })
+        : send();
+      inFlight[key] = p;
+      var clear = function () { if (inFlight[key] === p) delete inFlight[key]; };
+      p.then(clear, clear);
+      return p;
     }
     return send();
   };

@@ -44,7 +44,10 @@
           greenToast(ACTIONS[action] + ' ✓');
           closeOpenModal();
           setTimeout(reloadActiveList, 400);
-        } else if (body && body.success === false) {
+        } else if (body && body.success === false && body.error_code !== 'SERVER_BUSY') {
+          // d116: SERVER_BUSY بيتعاد تلقائيًا في delivery36 — ما
+          // نطلعش توست أحمر إنجليزي مع كل محاولة؛ الخطأ النهائي
+          // (لو حصل) الصفحة بتعرضه مترجم.
           redToast(body.message || body.error_code || 'Action failed');
         }
       }).catch(function () {});

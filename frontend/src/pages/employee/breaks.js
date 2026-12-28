@@ -61,7 +61,9 @@ export function openBreakFlow({ api, provider, schedule, kind, onDone }) {
     } catch (e) {
       if (e.code === 'OUTSIDE_GEOFENCE') { const d = e.details || {}; return fail(kind === 'start' ? t('You must be at the branch to start your break.') : t('You must be at the branch to end your break.'), '', infoRows([['Current distance', `${Math.round(d.distance_meters)} meters`], ['Required', `Within ${d.required_within_meters} meters`]]), run); }
       if (['LOW_ACCURACY', 'STALE_LOCATION', 'GPS_UNAVAILABLE'].includes(e.code)) return fail(t('Location problem'), errorMessage(e), null, run);
-      fail(['OFFLINE', 'NETWORK_ERROR', 'SERVER_UNAVAILABLE'].includes(e.code) ? t('Not done') : t('Break problem'), errorMessage(e), null, ['OFFLINE', 'NETWORK_ERROR', 'SERVER_UNAVAILABLE'].includes(e.code) ? run : null);
+      // d116: SERVER_BUSY بعد كل المحاولات التلقائية — زرار إعادة
+      // محاولة واضح بدل إغلاق بس (إعادة آمنة: S53 idempotent)
+      fail(['OFFLINE', 'NETWORK_ERROR', 'SERVER_UNAVAILABLE', 'SERVER_BUSY'].includes(e.code) ? t('Not done') : t('Break problem'), errorMessage(e), null, ['OFFLINE', 'NETWORK_ERROR', 'SERVER_UNAVAILABLE', 'SERVER_BUSY'].includes(e.code) ? run : null);
     }
   }
   modal = openModal({ title, body: spinner() }); run(); return modal;
