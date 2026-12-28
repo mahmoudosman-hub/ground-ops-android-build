@@ -105,13 +105,27 @@ export function buildForm(fields, values = {}, { onSubmit, submitLabel, cancel, 
 export function listPage({ filters = [], load, columns, empty, toolbar, auto }) {
   const body = h('div', { class: 'list-body' }); let page = 1, timer = null;
   const filterForm = filters.length ? buildForm(filters, {}, { compact: true, onSubmit: async () => { page = 1; await reload(); }, submitLabel: t('Apply') }) : null;
-  async function reload() {
-    clear(body); body.appendChild(spinner());
-    try {
-      const res = await load(filterForm ? filterForm.get() : {}, page); clear(body);
-      if (res.before) body.appendChild(res.before);
-      body.appendChild(dataTable({ columns, rows: res.items, empty })); if (res.total !== undefined) body.appendChild(pager(res, (p) => { page = p; reload(); }));
-    } catch (e) { clear(body); body.appendChild(errorBox(e)); }
+  // d115: single-flight + إبقاء آخر بيانات ظاهرة — التحديث التلقائي (120 ثانية
+  // في Requests) كان بيمسح الجدول لـ Loading ولو اصطدم بزحمة السيرفر يعرض
+  // خطأ بدل البيانات، ونداءين متوازيين (تحديث + Apply/تنقل) يضربوا السيرفر
+  // مع بعض. دلوقتي: تحميل واحد في المرة، والبيانات القديمة تفضل باينة لحد
+  // ما الجديد يوصل، ولو فشل التحديث تفضل البيانات مع تنبيه صغير.
+  let inFlight = null, hasData = false;
+  function reload() {
+    if (inFlight) return inFlight;
+    if (!hasData) { clear(body); body.appendChild(spinner()); }
+    inFlight = (async () => {
+      try {
+        const res = await load(filterForm ? filterForm.get() : {}, page); clear(body);
+        if (res.before) body.appendChild(res.before);
+        body.appendChild(dataTable({ columns, rows: res.items, empty })); if (res.total !== undefined) body.appendChild(pager(res, (p) => { page = p; reload(); }));
+        hasData = true;
+      } catch (e) {
+        if (hasData) toast(errorMessage(e), 'warn', 5000);
+        else { clear(body); body.appendChild(errorBox(e)); }
+      } finally { inFlight = null; }
+    })();
+    return inFlight;
   }
   const el = h('div', { class: 'list-page' }, toolbar ? h('div', { class: 'toolbar' }, toolbar) : null, filterForm ? filterForm.el : null, body);
   if (auto) timer = setInterval(() => { if (el.isConnected) reload(); else clearInterval(timer); }, auto);

@@ -20,7 +20,14 @@ import { t } from '../core/i18n.js'; // d75
   var origFetch = window.fetch.bind(window);
   var MAX_RETRIES = 2;
   var JITTER_ACTIONS = ['checkIn', 'checkOut', 'startBreak', 'endBreak'];
+  // d115: نداءات قراءة/خلفية — إعادة المحاولة تحصل بهدوء من غير بانر.
+  // البانر كان بيظهر فوق شاشات شغالة أصلًا (قايمة إشعارات محمّلة، تاب
+  // Requests) عشان نداء موازي في الخلفية (تحديث 120 ثانية / Poll الجرس /
+  // تعليم مقروء) اصطدم بقفل الكتابة وقت تغيير الشيفتات. البانر يفضل بس
+  // لأفعال المستخدم اللي مستني نتيجتها (حضور/بريك/موافقة/إنشاء).
+  var SILENT_ACTIONS = ['getRequests', 'getMyRequests', 'getNotifications', 'markNotificationsRead', 'warmupPing'];
   var busyBanner = null;
+  var bannerUsers = 0; // d115: عدّاد — نداءين متوازيين ميطفوش بانر بعض
 
   function showBanner(text) {
     try {
@@ -54,7 +61,9 @@ import { t } from '../core/i18n.js'; // d75
     if (!parsed || !parsed.action) return origFetch(input, init);
     var action = parsed.action;
 
+    var silent = SILENT_ACTIONS.indexOf(action) >= 0;
     function send() {
+      var bannerShown = false;
       function attempt(n) {
         return origFetch(input, init).then(function (res) {
           var ct = '';
@@ -62,14 +71,18 @@ import { t } from '../core/i18n.js'; // d75
           if (ct.indexOf('json') < 0) return res;
           return res.clone().json().then(function (j) {
             if (!isBusyBody(j) || n >= MAX_RETRIES) return res;
-            showBanner(t('Server is busy right now (shift change time) — retrying automatically ({a}/{b})...', { a: (n + 1), b: MAX_RETRIES }));
+            if (!silent) {
+              if (!bannerShown) { bannerShown = true; bannerUsers++; }
+              showBanner(t('Server is busy right now (shift change time) — retrying automatically ({a}/{b})...', { a: (n + 1), b: MAX_RETRIES }));
+            }
             return new Promise(function (resolve) {
               setTimeout(function () { resolve(attempt(n + 1)); }, 1500 * (n + 1));
             });
           }).catch(function () { return res; });
         });
       }
-      return attempt(0).then(function (res) { hideBanner(); return res; }, function (err) { hideBanner(); throw err; });
+      function done() { if (bannerShown) { bannerUsers = Math.max(0, bannerUsers - 1); if (!bannerUsers) hideBanner(); } }
+      return attempt(0).then(function (res) { done(); return res; }, function (err) { done(); throw err; });
     }
 
     if (JITTER_ACTIONS.indexOf(action) >= 0) {
